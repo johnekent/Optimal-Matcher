@@ -1,38 +1,138 @@
-import { type User, type InsertUser } from "@shared/schema";
-import { randomUUID } from "crypto";
-
-// modify the interface with any CRUD methods
-// you might need
+import { db } from "./db";
+import {
+  datasets,
+  records,
+  type Dataset,
+  type InsertDataset,
+  type RecordItem,
+  type OptimizationRequest,
+  type OptimizationResult
+} from "@shared/schema";
+import { eq, inArray } from "drizzle-orm";
 
 export interface IStorage {
-  getUser(id: string): Promise<User | undefined>;
-  getUserByUsername(username: string): Promise<User | undefined>;
-  createUser(user: InsertUser): Promise<User>;
+  // Dataset operations
+  getDatasets(): Promise<Dataset[]>;
+  getDataset(id: number): Promise<Dataset | undefined>;
+  createDataset(dataset: InsertDataset, recordsData: Record<string, any>[]): Promise<Dataset>;
+  
+  // Optimization operations
+  getDatasetRecords(datasetId: number): Promise<RecordItem[]>;
+  runOptimization(datasetId: number, request: OptimizationRequest): Promise<OptimizationResult>;
 }
 
-export class MemStorage implements IStorage {
-  private users: Map<string, User>;
-
-  constructor() {
-    this.users = new Map();
+export class DatabaseStorage implements IStorage {
+  async getDatasets(): Promise<Dataset[]> {
+    return await db.select().from(datasets).orderBy(datasets.createdAt);
   }
 
-  async getUser(id: string): Promise<User | undefined> {
-    return this.users.get(id);
+  async getDataset(id: number): Promise<Dataset | undefined> {
+    const [dataset] = await db.select().from(datasets).where(eq(datasets.id, id));
+    return dataset;
   }
 
-  async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.username === username,
-    );
+  async createDataset(dataset: InsertDataset, recordsData: Record<string, any>[]): Promise<Dataset> {
+    // Transaction to ensure dataset and records are created together
+    return await db.transaction(async (tx) => {
+      const [newDataset] = await tx.insert(datasets).values(dataset).returning();
+      
+      if (recordsData.length > 0) {
+        await tx.insert(records).values(
+          recordsData.map(data => ({
+            datasetId: newDataset.id,
+            data: data
+          }))
+        );
+      }
+      
+      return newDataset;
+    });
   }
 
-  async createUser(insertUser: InsertUser): Promise<User> {
-    const id = randomUUID();
-    const user: User = { ...insertUser, id };
-    this.users.set(id, user);
-    return user;
+  async getDatasetRecords(datasetId: number): Promise<RecordItem[]> {
+    return await db.select().from(records).where(eq(records.datasetId, datasetId));
+  }
+
+  async runOptimization(datasetId: number, request: OptimizationRequest): Promise<OptimizationResult> {
+    // 1. Fetch all records
+    let allRecords = await this.getDatasetRecords(datasetId);
+
+    // 2. Filter records
+    if (request.filters && request.filters.length > 0) {
+      allRecords = allRecords.filter(record => {
+        const data = record.data as Record<string, any>;
+        return request.filters!.every(filter => {
+          const recordValue = String(data[filter.key]);
+          if (filter.operator === 'eq') return recordValue === filter.value;
+          if (filter.operator === 'neq') return recordValue !== filter.value;
+          // Simple string comparison for gt/lt for now, can enhance
+          if (filter.operator === 'gt') return Number(recordValue) > Number(filter.value);
+          if (filter.operator === 'lt') return Number(recordValue) < Number(filter.value);
+          return true;
+        });
+      });
+    }
+
+    // 3. Optimize based on constraints
+    let selectedRecords: RecordItem[] = [];
+    let missingConstraints: string[] = [];
+    
+    if (request.constraints) {
+      const { key, requiredValues } = request.constraints;
+      const weightKey = request.weightKey;
+
+      // For each required value (e.g., Position="C"), find the record with max weight
+      for (const reqValue of requiredValues) {
+        const candidates = allRecords.filter(r => {
+          const data = r.data as Record<string, any>;
+          // Loose comparison for robustness
+          return String(data[key]) === reqValue;
+        });
+
+        if (candidates.length === 0) {
+          missingConstraints.push(reqValue);
+          continue;
+        }
+
+        // Find max weight among candidates
+        // Assuming weight is numeric
+        candidates.sort((a, b) => {
+          const weightA = Number((a.data as Record<string, any>)[weightKey]) || 0;
+          const weightB = Number((b.data as Record<string, any>)[weightKey]) || 0;
+          return weightB - weightA; // Descending
+        });
+
+        // Pick the best one
+        // Note: This greedy approach works for "one of each independent category".
+        // It does NOT handle "pick 5 players under salary cap" (Knapsack) 
+        // or "one player can fill multiple slots but only once". 
+        // For the user's specific "one of each position" request, greedy is optimal 
+        // assuming 1 player = 1 position.
+        selectedRecords.push(candidates[0]);
+      }
+    } else {
+      // No structural constraints? Just pick top N?
+      // For now, if no constraints, just return top 10 by weight
+      const weightKey = request.weightKey;
+      allRecords.sort((a, b) => {
+          const weightA = Number((a.data as Record<string, any>)[weightKey]) || 0;
+          const weightB = Number((b.data as Record<string, any>)[weightKey]) || 0;
+          return weightB - weightA;
+      });
+      selectedRecords = allRecords.slice(0, request.limit || 10);
+    }
+
+    // 4. Calculate total
+    const totalWeight = selectedRecords.reduce((sum, r) => {
+      return sum + (Number((r.data as Record<string, any>)[request.weightKey]) || 0);
+    }, 0);
+
+    return {
+      totalWeight,
+      selectedRecords,
+      missingConstraints: missingConstraints.length > 0 ? missingConstraints : undefined
+    };
   }
 }
 
-export const storage = new MemStorage();
+export const storage = new DatabaseStorage();
