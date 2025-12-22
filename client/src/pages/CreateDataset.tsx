@@ -18,8 +18,32 @@ export default function CreateDataset() {
   const [jsonData, setJsonData] = useState("");
   const [jsonError, setJsonError] = useState<string | null>(null);
   const [fileLoading, setFileLoading] = useState(false);
+  const [dragActive, setDragActive] = useState(false);
+  const fileInputRef = useState<HTMLInputElement | null>(null)[1];
 
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleDrag = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.type === "dragenter" || e.type === "dragover") {
+      setDragActive(true);
+    } else if (e.type === "dragleave") {
+      setDragActive(false);
+    }
+  };
+
+  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDragActive(false);
+    
+    const files = e.dataTransfer.files;
+    if (files && files[0]) {
+      const file = files[0];
+      handleFileUpload({ target: { files } } as any);
+    }
+  };
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement> | any) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
@@ -167,12 +191,22 @@ export default function CreateDataset() {
             <label className="block text-sm font-medium mb-3">Import Data</label>
             <div className="grid grid-cols-1 gap-4">
               {/* File Upload Section */}
-              <div className="relative">
-                <label className="flex flex-col items-center justify-center w-full p-6 border-2 border-dashed border-border rounded-xl bg-muted/30 cursor-pointer hover:bg-muted/50 transition-colors">
+              <div 
+                className="relative"
+                onDragEnter={handleDrag}
+                onDragLeave={handleDrag}
+                onDragOver={handleDrag}
+                onDrop={handleDrop}
+              >
+                <label className={`flex flex-col items-center justify-center w-full p-6 border-2 border-dashed rounded-xl cursor-pointer transition-colors ${
+                  dragActive 
+                    ? "border-primary bg-primary/10" 
+                    : "border-border bg-muted/30 hover:bg-muted/50"
+                }`}>
                   <div className="flex flex-col items-center justify-center pt-5 pb-6">
-                    <File className="h-8 w-8 text-muted-foreground mb-2" />
-                    <p className="text-sm font-medium">
-                      {fileLoading ? "Loading file..." : "Click to upload CSV or Excel file"}
+                    <File className={`h-8 w-8 mb-2 ${dragActive ? "text-primary" : "text-muted-foreground"}`} />
+                    <p className={`text-sm font-medium ${dragActive ? "text-primary" : ""}`}>
+                      {fileLoading ? "Loading file..." : dragActive ? "Drop file here" : "Click to upload CSV or Excel file"}
                     </p>
                     <p className="text-xs text-muted-foreground mt-1">or drag and drop</p>
                   </div>
