@@ -31,6 +31,14 @@ export const api = {
         404: errorSchemas.notFound,
       },
     },
+    getRecords: {
+      method: 'GET' as const,
+      path: '/api/datasets/:id/records',
+      responses: {
+        200: z.array(z.custom<typeof records.$inferSelect>()),
+        404: errorSchemas.notFound,
+      },
+    },
     create: {
       method: 'POST' as const,
       path: '/api/datasets',

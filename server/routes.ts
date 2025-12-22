@@ -24,6 +24,16 @@ export async function registerRoutes(
     res.json(dataset);
   });
 
+  // Get Dataset Records
+  app.get(api.datasets.getRecords.path, async (req, res) => {
+    const dataset = await storage.getDataset(Number(req.params.id));
+    if (!dataset) {
+      return res.status(404).json({ message: "Dataset not found" });
+    }
+    const records = await storage.getDatasetRecords(Number(req.params.id));
+    res.json(records);
+  });
+
   // Create Dataset (Upload)
   app.post(api.datasets.create.path, async (req, res) => {
     try {

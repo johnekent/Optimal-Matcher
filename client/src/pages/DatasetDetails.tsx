@@ -1,12 +1,56 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRoute, Link } from "wouter";
 import { useDataset, useOptimizeDataset } from "@/hooks/use-datasets";
 import { PageHeader } from "@/components/PageHeader";
 import { OptimizationResults } from "@/components/OptimizationResults";
-import { ArrowLeft, Loader2, Sparkles, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, Loader2, Sparkles, Plus, Trash2, Info } from "lucide-react";
 import { OptimizationRequest, OptimizationResult } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
 import { motion, AnimatePresence } from "framer-motion";
+import { api } from "@shared/routes";
+
+interface FieldInfo {
+  name: string;
+  type: "string" | "number" | "boolean" | "mixed";
+  sampleValue: any;
+  uniqueValues?: string[];
+  isNumeric: boolean;
+}
+
+function analyzeFields(records: any[]): FieldInfo[] {
+  if (records.length === 0) return [];
+
+  const firstRecord = records[0].data || records[0];
+  const fields = new Map<string, FieldInfo>();
+
+  Object.keys(firstRecord).forEach(key => {
+    const values = records
+      .map(r => (r.data || r)[key])
+      .filter(v => v !== null && v !== undefined);
+
+    const isNumeric = values.every(v => typeof v === "number" || !isNaN(Number(v)));
+    const isBoolean = values.every(v => typeof v === "boolean" || v === "true" || v === "false");
+
+    let type: FieldInfo["type"] = "string";
+    if (isBoolean) type = "boolean";
+    else if (isNumeric) type = "number";
+    else if (values.some(v => typeof v !== "string")) type = "mixed";
+
+    const uniqueValues = values.length <= 20
+      ? Array.from(new Set(values.map(v => String(v)))).sort()
+      : undefined;
+
+    fields.set(key, {
+      name: key,
+      type,
+      sampleValue: values[0],
+      uniqueValues,
+      isNumeric
+    });
+  });
+
+  return Array.from(fields.values());
+}
 
 export default function DatasetDetails() {
   const [, params] = useRoute("/datasets/:id");
@@ -14,16 +58,30 @@ export default function DatasetDetails() {
   const { data: dataset, isLoading: isDatasetLoading, error: datasetError } = useDataset(id);
   const optimizeMutation = useOptimizeDataset(id);
   const { toast } = useToast();
+  const [records, setRecords] = useState<any[]>([]);
+  const [fields, setFields] = useState<FieldInfo[]>([]);
+  const [loadingRecords, setLoadingRecords] = useState(false);
 
   const [weightKey, setWeightKey] = useState("");
   const [filters, setFilters] = useState<{key: string, value: string, operator: "eq" | "neq" | "gt" | "lt"}[]>([]);
-  
-  // Constraint state
   const [constraintKey, setConstraintKey] = useState("");
   const [requiredValuesInput, setRequiredValuesInput] = useState("");
-  
   const [limit, setLimit] = useState<number | undefined>(undefined);
   const [result, setResult] = useState<OptimizationResult | null>(null);
+
+  useEffect(() => {
+    if (id && !loadingRecords) {
+      setLoadingRecords(true);
+      fetch(api.datasets.getRecords.path.replace(":id", String(id)))
+        .then(r => r.json())
+        .then(data => {
+          setRecords(data);
+          setFields(analyzeFields(data));
+          setLoadingRecords(false);
+        })
+        .catch(() => setLoadingRecords(false));
+    }
+  }, [id]);
 
   if (isDatasetLoading) return <div className="flex justify-center py-20"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
   if (datasetError || !dataset) return <div className="text-center py-20 text-destructive">Dataset not found</div>;
@@ -102,12 +160,23 @@ export default function DatasetDetails() {
                 <div className="space-y-3">
                   <div>
                     <label className="block text-sm mb-1">Maximize Field</label>
-                    <input 
+                    <select 
                       value={weightKey}
                       onChange={e => setWeightKey(e.target.value)}
-                      placeholder="e.g. ppg, score, rating"
                       className="w-full px-3 py-2 rounded-lg bg-background border border-border focus:ring-2 focus:ring-primary/20 focus:outline-none"
-                    />
+                    >
+                      <option value="">Select a field...</option>
+                      {fields.filter(f => f.isNumeric).map(f => (
+                        <option key={f.name} value={f.name}>
+                          {f.name} {f.type === "number" ? "📊" : ""}
+                        </option>
+                      ))}
+                    </select>
+                    {weightKey && fields.find(f => f.name === weightKey) && (
+                      <p className="text-xs text-muted-foreground mt-1">
+                        Sample: {fields.find(f => f.name === weightKey)?.sampleValue}
+                      </p>
+                    )}
                   </div>
                   <div>
                      <label className="block text-sm mb-1">Limit (Optional)</label>
@@ -126,25 +195,46 @@ export default function DatasetDetails() {
 
               {/* Constraints */}
               <div>
-                <label className="block text-xs font-semibold uppercase text-muted-foreground mb-2">Group Constraints</label>
+                <div className="flex items-start gap-2 mb-2">
+                  <label className="block text-xs font-semibold uppercase text-muted-foreground">Group Constraints</label>
+                  <div className="group relative">
+                    <Info className="h-4 w-4 text-muted-foreground cursor-help" />
+                    <div className="hidden group-hover:block absolute left-0 bottom-full mb-2 bg-muted border border-border rounded p-2 text-xs text-muted-foreground w-48 z-10">
+                      Select a field to group by (e.g., Position), then specify required values (e.g., PG, C). The optimizer will pick the best record for each group.
+                    </div>
+                  </div>
+                </div>
                 <div className="space-y-3">
                   <div>
-                    <label className="block text-sm mb-1">Group Field</label>
-                    <input 
+                    <label className="block text-sm mb-1">Group Field (e.g., Position, Category)</label>
+                    <select 
                       value={constraintKey}
                       onChange={e => setConstraintKey(e.target.value)}
-                      placeholder="e.g. position, country"
                       className="w-full px-3 py-2 rounded-lg bg-background border border-border focus:ring-2 focus:ring-primary/20 focus:outline-none"
-                    />
+                    >
+                      <option value="">Optional - skip to disable</option>
+                      {fields.filter(f => !f.isNumeric || f.uniqueValues).map(f => (
+                        <option key={f.name} value={f.name}>
+                          {f.name} ({f.uniqueValues?.length || "many"} values)
+                        </option>
+                      ))}
+                    </select>
                   </div>
+                  {constraintKey && fields.find(f => f.name === constraintKey)?.uniqueValues && (
+                    <div className="text-xs text-muted-foreground bg-muted/30 p-2 rounded">
+                      <p className="font-semibold mb-1">Available values:</p>
+                      <p className="break-words">{fields.find(f => f.name === constraintKey)?.uniqueValues?.join(", ")}</p>
+                    </div>
+                  )}
                   <div>
-                    <label className="block text-sm mb-1">Required Values (Comma separated)</label>
+                    <label className="block text-sm mb-1">Required Values</label>
                     <textarea 
                       value={requiredValuesInput}
                       onChange={e => setRequiredValuesInput(e.target.value)}
-                      placeholder="e.g. PG, SG, SF, PF, C"
+                      placeholder={constraintKey ? `e.g. ${fields.find(f => f.name === constraintKey)?.uniqueValues?.[0] || "value1"}, ${fields.find(f => f.name === constraintKey)?.uniqueValues?.[1] || "value2"}` : "First select a group field"}
                       rows={3}
-                      className="w-full px-3 py-2 rounded-lg bg-background border border-border focus:ring-2 focus:ring-primary/20 focus:outline-none resize-none"
+                      disabled={!constraintKey}
+                      className="w-full px-3 py-2 rounded-lg bg-background border border-border focus:ring-2 focus:ring-primary/20 focus:outline-none resize-none disabled:opacity-50"
                     />
                   </div>
                 </div>
