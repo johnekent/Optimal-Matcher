@@ -2,9 +2,11 @@ import { useState } from "react";
 import { useLocation } from "wouter";
 import { useCreateDataset } from "@/hooks/use-datasets";
 import { PageHeader } from "@/components/PageHeader";
-import { ArrowLeft, Loader2, Upload } from "lucide-react";
+import { ArrowLeft, Loader2, Upload, File } from "lucide-react";
 import { Link } from "wouter";
 import { useToast } from "@/hooks/use-toast";
+import Papa from "papaparse";
+import * as XLSX from "xlsx";
 
 export default function CreateDataset() {
   const [, setLocation] = useLocation();
@@ -15,6 +17,60 @@ export default function CreateDataset() {
   const [description, setDescription] = useState("");
   const [jsonData, setJsonData] = useState("");
   const [jsonError, setJsonError] = useState<string | null>(null);
+  const [fileLoading, setFileLoading] = useState(false);
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setFileLoading(true);
+    setJsonError(null);
+
+    try {
+      const text = await file.text();
+      let records: any[] = [];
+
+      if (file.name.endsWith(".csv")) {
+        // Parse CSV
+        const papa = Papa.parse(text, {
+          header: true,
+          dynamicTyping: true,
+          skipEmptyLines: true,
+        });
+        records = papa.data as any[];
+      } else if (file.name.endsWith(".xlsx") || file.name.endsWith(".xls")) {
+        // Parse Excel
+        const workbook = XLSX.read(text, { type: "string" });
+        const sheetName = workbook.SheetNames[0];
+        records = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName]);
+      } else {
+        setJsonError("Please upload a CSV or Excel file");
+        setFileLoading(false);
+        return;
+      }
+
+      if (records.length === 0) {
+        setJsonError("No data found in file");
+        setFileLoading(false);
+        return;
+      }
+
+      // Auto-fill name from filename if not set
+      if (!name) {
+        setName(file.name.replace(/\.[^/.]+$/, ""));
+      }
+
+      setJsonData(JSON.stringify(records, null, 2));
+      toast({
+        title: "Success",
+        description: `Loaded ${records.length} records from file`,
+      });
+    } catch (err: any) {
+      setJsonError("Failed to parse file: " + err.message);
+    } finally {
+      setFileLoading(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -80,7 +136,7 @@ export default function CreateDataset() {
 
       <PageHeader 
         title="Create New Dataset" 
-        description="Upload raw data to start optimizing. Currently supporting JSON format."
+        description="Upload raw data to start optimizing. Supports CSV, Excel, and JSON formats."
       />
 
       <form onSubmit={handleSubmit} className="space-y-8 animate-in">
@@ -108,34 +164,62 @@ export default function CreateDataset() {
           </div>
 
           <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="block text-sm font-medium">Data (JSON Array)</label>
-              <button 
-                type="button" 
-                onClick={loadExample}
-                className="text-xs text-primary hover:text-primary/80 font-medium"
-              >
-                Load Example Data
-              </button>
-            </div>
-            <div className="relative">
-              <textarea
-                required
-                value={jsonData}
-                onChange={(e) => setJsonData(e.target.value)}
-                rows={12}
-                className={`w-full px-4 py-3 rounded-xl bg-muted/30 font-mono text-sm border focus:ring-2 focus:ring-primary/20 focus:outline-none transition-all resize-y ${jsonError ? 'border-destructive focus:border-destructive' : 'border-border focus:border-primary'}`}
-                placeholder={`[\n  { "name": "LeBron", "ppg": 25.7, "position": "SF" },\n  ...\n]`}
-              />
-              {jsonError && (
-                <div className="absolute bottom-4 left-4 right-4 bg-destructive/10 text-destructive text-sm p-3 rounded-lg border border-destructive/20 animate-in fade-in slide-in-from-bottom-2">
-                  <span className="font-semibold">Error:</span> {jsonError}
+            <label className="block text-sm font-medium mb-3">Import Data</label>
+            <div className="grid grid-cols-1 gap-4">
+              {/* File Upload Section */}
+              <div className="relative">
+                <label className="flex flex-col items-center justify-center w-full p-6 border-2 border-dashed border-border rounded-xl bg-muted/30 cursor-pointer hover:bg-muted/50 transition-colors">
+                  <div className="flex flex-col items-center justify-center pt-5 pb-6">
+                    <File className="h-8 w-8 text-muted-foreground mb-2" />
+                    <p className="text-sm font-medium">
+                      {fileLoading ? "Loading file..." : "Click to upload CSV or Excel file"}
+                    </p>
+                    <p className="text-xs text-muted-foreground mt-1">or drag and drop</p>
+                  </div>
+                  <input
+                    type="file"
+                    accept=".csv,.xlsx,.xls"
+                    onChange={handleFileUpload}
+                    disabled={fileLoading}
+                    className="hidden"
+                    data-testid="input-file-upload"
+                  />
+                </label>
+              </div>
+
+              {/* Manual JSON Entry */}
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-sm font-medium text-muted-foreground">Or paste JSON data:</label>
+                  <button 
+                    type="button" 
+                    onClick={loadExample}
+                    className="text-xs text-primary hover:text-primary/80 font-medium"
+                  >
+                    Load Example Data
+                  </button>
                 </div>
-              )}
+                <div className="relative">
+                  <textarea
+                    required
+                    value={jsonData}
+                    onChange={(e) => setJsonData(e.target.value)}
+                    rows={12}
+                    className={`w-full px-4 py-3 rounded-xl bg-muted/30 font-mono text-sm border focus:ring-2 focus:ring-primary/20 focus:outline-none transition-all resize-y ${jsonError ? 'border-destructive focus:border-destructive' : 'border-border focus:border-primary'}`}
+                    placeholder={`[\n  { "name": "LeBron", "ppg": 25.7, "position": "SF" },\n  ...\n]`}
+                    data-testid="textarea-json-data"
+                  />
+                  {jsonError && (
+                    <div className="absolute bottom-4 left-4 right-4 bg-destructive/10 text-destructive text-sm p-3 rounded-lg border border-destructive/20 animate-in fade-in slide-in-from-bottom-2">
+                      <span className="font-semibold">Error:</span> {jsonError}
+                    </div>
+                  )}
+                </div>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Paste a JSON array of objects, or upload a CSV/Excel file above. Keys can be anything (e.g., stats, attributes).
+                </p>
+              </div>
             </div>
-            <p className="mt-2 text-xs text-muted-foreground">
-              Paste a JSON array of objects. Keys can be anything (e.g., stats, attributes).
-            </p>
           </div>
         </div>
 
