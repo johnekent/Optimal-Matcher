@@ -26,9 +26,14 @@ function analyzeFields(records: any[]): FieldInfo[] {
   Object.keys(firstRecord).forEach(key => {
     const values = records
       .map(r => (r.data || r)[key])
-      .filter(v => v !== null && v !== undefined);
+      .filter(v => v !== null && v !== undefined && v !== "");
 
-    const isNumeric = values.every(v => typeof v === "number" || !isNaN(Number(v)));
+    if (values.length === 0) return;
+
+    // Check if numeric - a field is numeric if it's a number type or can be parsed as number
+    const numericValues = values.filter(v => typeof v === "number" || (!isNaN(Number(v)) && String(v).trim() !== ""));
+    const isNumeric = numericValues.length > 0 && numericValues.length === values.length;
+    
     const isBoolean = values.every(v => typeof v === "boolean" || v === "true" || v === "false");
 
     let type: FieldInfo["type"] = "string";
