@@ -172,19 +172,21 @@ export class DatabaseStorage implements IStorage {
       .orderBy(displayFields.displayOrder);
   }
 
-  async runOptimization(datasetId: number, request: OptimizationRequest): Promise<OptimizationResult> {
-    // 1. Fetch all records
-    let allRecords = await this.getDatasetRecords(datasetId);
-
-    // 2. Filter records
+  // Internal optimization that works on pre-loaded records with optional pre-sorted cache
+  private _runOptimizationOnRecords(
+    records: RecordItem[], 
+    request: OptimizationRequest,
+    sortedByWeightCache?: RecordItem[]
+  ): OptimizationResult {
+    // 1. Apply filters
+    let filteredRecords = records;
     if (request.filters && request.filters.length > 0) {
-      allRecords = allRecords.filter(record => {
+      filteredRecords = records.filter(record => {
         const data = record.data as Record<string, any>;
         return request.filters!.every(filter => {
           const recordValue = String(data[filter.key]);
           if (filter.operator === 'eq') return recordValue === filter.value;
           if (filter.operator === 'neq') return recordValue !== filter.value;
-          // Simple string comparison for gt/lt for now, can enhance
           if (filter.operator === 'gt') return Number(recordValue) > Number(filter.value);
           if (filter.operator === 'lt') return Number(recordValue) < Number(filter.value);
           return true;
@@ -192,14 +194,13 @@ export class DatabaseStorage implements IStorage {
       });
     }
 
-    // 3. Optimize based on constraints
+    // 2. Optimize based on constraints
     let selectedRecords: RecordItem[] = [];
     let missingConstraints: string[] = [];
     const usedRecordIds = new Set<number>();
     const correlatorFields = request.multiRecordCorrelator || [];
-    const usedCorrelatorPerCategory = new Map<string, Set<string>>(); // Track composite keys per constraint category
+    const usedCorrelatorPerCategory = new Map<string, Set<string>>();
     
-    // Helper function to create composite key from multiple fields
     const getCompositeKey = (data: Record<string, any>, fields: string[]): string => {
       return fields.map(f => String(data[f] || "")).join("||");
     };
@@ -208,20 +209,16 @@ export class DatabaseStorage implements IStorage {
       const { key, requiredValues } = request.constraints;
       const weightKey = request.weightKey;
 
-      // For each required value (e.g., Country="Croatia"), find the best UNUSED record with max weight
       for (const reqValue of requiredValues) {
-        // Initialize set for this category if not exists
         if (!usedCorrelatorPerCategory.has(reqValue)) {
           usedCorrelatorPerCategory.set(reqValue, new Set());
         }
         const usedInCategory = usedCorrelatorPerCategory.get(reqValue)!;
 
-        const candidates = allRecords.filter(r => {
+        const candidates = filteredRecords.filter(r => {
           const data = r.data as Record<string, any>;
-          // Must match the constraint value AND not already be selected
           let isValid = String(data[key]) === reqValue && !usedRecordIds.has(r.id);
           
-          // If correlator fields are set, also check composite key hasn't been used in this category
           if (isValid && correlatorFields.length > 0) {
             const compositeKey = getCompositeKey(data, correlatorFields);
             isValid = !usedInCategory.has(compositeKey);
@@ -235,40 +232,45 @@ export class DatabaseStorage implements IStorage {
           continue;
         }
 
-        // Find max weight among available candidates
+        // Sort candidates by weight (could be optimized further with heap)
         candidates.sort((a, b) => {
           const weightA = Number((a.data as Record<string, any>)[weightKey]) || 0;
           const weightB = Number((b.data as Record<string, any>)[weightKey]) || 0;
-          return weightB - weightA; // Descending
+          return weightB - weightA;
         });
 
-        // Pick the best one and mark it as used
         const selected = candidates[0];
         selectedRecords.push(selected);
         usedRecordIds.add(selected.id);
         
-        // If correlator fields are set, track composite key for this category
         if (correlatorFields.length > 0) {
           const compositeKey = getCompositeKey(selected.data as Record<string, any>, correlatorFields);
           usedInCategory.add(compositeKey);
         }
       }
     } else {
-      // No structural constraints? Just pick top N by weight
+      // No constraints - use pre-sorted cache if available, otherwise sort
       const weightKey = request.weightKey;
-      allRecords.sort((a, b) => {
+      let sortedRecords: RecordItem[];
+      
+      if (sortedByWeightCache && !request.filters?.length) {
+        // Use cached sorted array (filtered records would need re-sort)
+        sortedRecords = sortedByWeightCache;
+      } else {
+        // Sort filtered records
+        sortedRecords = [...filteredRecords].sort((a, b) => {
           const weightA = Number((a.data as Record<string, any>)[weightKey]) || 0;
           const weightB = Number((b.data as Record<string, any>)[weightKey]) || 0;
           return weightB - weightA;
-      });
+        });
+      }
       
       const limit = request.limit || 10;
       const usedCompositeKeys = new Set<string>();
       
-      for (const record of allRecords) {
+      for (const record of sortedRecords) {
         if (selectedRecords.length >= limit) break;
         
-        // If correlator fields are set, check if composite key was already used
         if (correlatorFields.length > 0) {
           const compositeKey = getCompositeKey(record.data as Record<string, any>, correlatorFields);
           if (usedCompositeKeys.has(compositeKey)) continue;
@@ -279,7 +281,7 @@ export class DatabaseStorage implements IStorage {
       }
     }
 
-    // 4. Calculate total
+    // 3. Calculate total
     const totalWeight = selectedRecords.reduce((sum, r) => {
       return sum + (Number((r.data as Record<string, any>)[request.weightKey]) || 0);
     }, 0);
@@ -291,6 +293,12 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
+  async runOptimization(datasetId: number, request: OptimizationRequest): Promise<OptimizationResult> {
+    // Fetch records once
+    const allRecords = await this.getDatasetRecords(datasetId);
+    return this._runOptimizationOnRecords(allRecords, request);
+  }
+
   async runCategoryOptimization(datasetId: number, request: OptimizationRequest): Promise<CategoryOptimizationResult> {
     if (!request.categoryCompare) {
       throw new Error("categoryCompare field is required for category optimization");
@@ -298,53 +306,83 @@ export class DatabaseStorage implements IStorage {
 
     const { field: categoryField, topN = 5 } = request.categoryCompare;
     
-    // Get all records to find distinct category values
+    // OPTIMIZATION: Single database fetch
     const allRecords = await this.getDatasetRecords(datasetId);
     
-    // Get distinct values for the category field
-    const distinctValues = new Set<string>();
-    for (const record of allRecords) {
+    // OPTIMIZATION: Apply any base filters once upfront
+    let baseFilteredRecords = allRecords;
+    if (request.filters && request.filters.length > 0) {
+      baseFilteredRecords = allRecords.filter(record => {
+        const data = record.data as Record<string, any>;
+        return request.filters!.every(filter => {
+          const recordValue = String(data[filter.key]);
+          if (filter.operator === 'eq') return recordValue === filter.value;
+          if (filter.operator === 'neq') return recordValue !== filter.value;
+          if (filter.operator === 'gt') return Number(recordValue) > Number(filter.value);
+          if (filter.operator === 'lt') return Number(recordValue) < Number(filter.value);
+          return true;
+        });
+      });
+    }
+    
+    // OPTIMIZATION: Pre-group records by category value in single pass
+    const recordsByCategory = new Map<string, RecordItem[]>();
+    for (const record of baseFilteredRecords) {
       const data = record.data as Record<string, any>;
       const value = data[categoryField];
       if (value !== null && value !== undefined && value !== "") {
-        distinctValues.add(String(value));
+        const categoryValue = String(value);
+        if (!recordsByCategory.has(categoryValue)) {
+          recordsByCategory.set(categoryValue, []);
+        }
+        recordsByCategory.get(categoryValue)!.push(record);
       }
     }
 
-    if (distinctValues.size === 0) {
+    if (recordsByCategory.size === 0) {
       throw new Error(`No distinct values found for field "${categoryField}"`);
     }
 
-    // Run optimization for each distinct category value
+    // OPTIMIZATION: Pre-sort each category's records by weight once
+    const weightKey = request.weightKey;
+    const categoryEntries = Array.from(recordsByCategory.entries());
+    for (const [, categoryRecords] of categoryEntries) {
+      categoryRecords.sort((a: RecordItem, b: RecordItem) => {
+        const weightA = Number((a.data as Record<string, any>)[weightKey]) || 0;
+        const weightB = Number((b.data as Record<string, any>)[weightKey]) || 0;
+        return weightB - weightA;
+      });
+    }
+
+    // Run optimization for each category using pre-grouped, pre-sorted data
     const categoryResults: CategoryCompareResult[] = [];
-    const distinctValuesArray = Array.from(distinctValues);
+    
+    // Create base request without filters (already applied) and without categoryCompare
+    const baseRequest: OptimizationRequest = {
+      ...request,
+      filters: undefined, // Already filtered above
+      categoryCompare: undefined
+    };
 
-    for (const categoryValue of distinctValuesArray) {
-      // Create a modified request that filters by this category value
-      const categoryRequest: OptimizationRequest = {
-        ...request,
-        filters: [
-          ...(request.filters || []),
-          { key: categoryField, value: categoryValue, operator: "eq" as const }
-        ],
-        categoryCompare: undefined // Remove to prevent recursion
-      };
-
+    for (const [categoryValue, categoryRecords] of categoryEntries) {
       try {
-        const result = await this.runOptimization(datasetId, categoryRequest);
+        // Use internal method with pre-loaded records and sorted cache
+        const result = this._runOptimizationOnRecords(
+          categoryRecords, 
+          baseRequest,
+          categoryRecords // Already sorted by weight
+        );
         
-        // Only include if we got any records
         if (result.selectedRecords.length > 0) {
           categoryResults.push({
             categoryValue,
             totalWeight: result.totalWeight,
             selectedRecords: result.selectedRecords,
             missingConstraints: result.missingConstraints,
-            rank: 0 // Will be set after sorting
+            rank: 0
           });
         }
       } catch (error) {
-        // Skip categories that fail optimization (e.g., not enough records)
         console.warn(`Skipping category "${categoryValue}": ${error}`);
       }
     }
@@ -355,7 +393,6 @@ export class DatabaseStorage implements IStorage {
       result.rank = index + 1;
     });
 
-    // Take top N
     const topResults = categoryResults.slice(0, topN);
 
     if (topResults.length === 0) {
