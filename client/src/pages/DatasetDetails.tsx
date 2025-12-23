@@ -301,24 +301,6 @@ export default function DatasetDetails() {
             
             {!fieldAnalysisCollapsed && (
               <>
-                <button
-                  onClick={handleExtractFields}
-                  disabled={extractingFields}
-                  className="w-full px-4 py-2 text-sm font-medium bg-muted text-muted-foreground rounded-lg hover:bg-muted/80 disabled:opacity-50 disabled:cursor-not-allowed transition-colors mb-3 flex items-center justify-center gap-2"
-                >
-                  {extractingFields ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      Extracting...
-                    </>
-                  ) : (
-                    <>
-                      <BarChart3 className="h-4 w-4" />
-                      Extract Fields
-                    </>
-                  )}
-                </button>
-                
                 {fieldWarnings.length > 0 && (
                   <div className="mb-3 p-2 bg-amber-500/10 border border-amber-500/30 rounded-lg">
                     <p className="text-xs font-semibold text-amber-700 dark:text-amber-300 mb-1">Warnings:</p>
@@ -328,7 +310,7 @@ export default function DatasetDetails() {
                   </div>
                 )}
                 
-                {fieldAnalysis.length > 0 && (
+                {fieldAnalysis.length > 0 ? (
                   <>
                     <div className="grid grid-cols-2 gap-1 mb-2 max-h-40 overflow-y-auto p-1">
                       {fieldAnalysis.map(field => (
@@ -365,17 +347,45 @@ export default function DatasetDetails() {
                         </button>
                       ))}
                     </div>
-                    {displayFieldNames.size > 0 && (
+                    <div className="flex gap-2">
+                      {displayFieldNames.size > 0 && (
+                        <button
+                          onClick={handleSaveDisplayFields}
+                          disabled={savingDisplay}
+                          className="flex-1 px-3 py-1.5 text-xs font-medium bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50 transition-colors"
+                          data-testid="button-save-display-fields"
+                        >
+                          {savingDisplay ? "Saving..." : "Save Display Fields"} ({displayFieldNames.size})
+                        </button>
+                      )}
                       <button
-                        onClick={handleSaveDisplayFields}
-                        disabled={savingDisplay}
-                        className="w-full px-3 py-1.5 text-xs font-medium bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50 transition-colors"
-                        data-testid="button-save-display-fields"
+                        onClick={handleExtractFields}
+                        disabled={extractingFields}
+                        className="px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1"
+                        title="Re-analyze fields"
                       >
-                        {savingDisplay ? "Saving..." : "Save Display Fields"} ({displayFieldNames.size})
+                        {extractingFields ? <Loader2 className="h-3 w-3 animate-spin" /> : <BarChart3 className="h-3 w-3" />}
                       </button>
-                    )}
+                    </div>
                   </>
+                ) : (
+                  <button
+                    onClick={handleExtractFields}
+                    disabled={extractingFields}
+                    className="w-full px-4 py-2 text-sm font-medium bg-muted text-muted-foreground rounded-lg hover:bg-muted/80 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
+                  >
+                    {extractingFields ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        Analyzing...
+                      </>
+                    ) : (
+                      <>
+                        <BarChart3 className="h-4 w-4" />
+                        Analyze Fields
+                      </>
+                    )}
+                  </button>
                 )}
               </>
             )}
