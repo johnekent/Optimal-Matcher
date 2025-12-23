@@ -3,7 +3,7 @@ import { useRoute, Link } from "wouter";
 import { useDataset, useOptimizeDataset } from "@/hooks/use-datasets";
 import { PageHeader } from "@/components/PageHeader";
 import { OptimizationResults } from "@/components/OptimizationResults";
-import { ArrowLeft, Loader2, Sparkles, Plus, Minus, Trash2, Check, Settings2, RefreshCw, Eye } from "lucide-react";
+import { ArrowLeft, Loader2, Sparkles, Plus, Minus, Trash2, Check, Settings2, RefreshCw, Eye, Pencil } from "lucide-react";
 import { OptimizationRequest, OptimizationResult, FieldAnalysisItem } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
 import { motion, AnimatePresence } from "framer-motion";
@@ -78,6 +78,9 @@ export default function DatasetDetails() {
   const [displayFieldNames, setDisplayFieldNames] = useState<Set<string>>(new Set());
   const [isExtracting, setIsExtracting] = useState(false);
   const [showDataSettings, setShowDataSettings] = useState(false);
+  const [isEditingName, setIsEditingName] = useState(false);
+  const [editedName, setEditedName] = useState("");
+  const [isSavingName, setIsSavingName] = useState(false);
 
   useEffect(() => {
     if (id && !loadingRecords) {
@@ -149,6 +152,30 @@ export default function DatasetDetails() {
       });
     } catch (err) {
       // Silent fail - display fields are a preference, not critical
+    }
+  };
+
+  // Rename dataset
+  const handleSaveName = async () => {
+    if (!editedName.trim() || editedName === dataset?.name) {
+      setIsEditingName(false);
+      return;
+    }
+    setIsSavingName(true);
+    try {
+      await fetch(api.datasets.update.path.replace(":id", String(id)), {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: editedName.trim() })
+      });
+      toast({ title: "Dataset renamed", description: `Now called "${editedName.trim()}"` });
+      // Refresh the page data
+      window.location.reload();
+    } catch (err) {
+      toast({ title: "Error", description: "Failed to rename dataset", variant: "destructive" });
+    } finally {
+      setIsSavingName(false);
+      setIsEditingName(false);
     }
   };
 
@@ -252,10 +279,56 @@ export default function DatasetDetails() {
         </button>
       </Link>
 
-      <PageHeader 
-        title={dataset.name} 
-        description={dataset.description || `${records.length} records`}
-      />
+      {/* Editable Dataset Header */}
+      <div className="mb-8">
+        {isEditingName ? (
+          <div className="flex items-center gap-2">
+            <input
+              type="text"
+              value={editedName}
+              onChange={e => setEditedName(e.target.value)}
+              onKeyDown={e => {
+                if (e.key === 'Enter') handleSaveName();
+                if (e.key === 'Escape') setIsEditingName(false);
+              }}
+              autoFocus
+              className="text-2xl font-bold bg-transparent border-b-2 border-primary focus:outline-none px-1"
+              data-testid="input-dataset-name"
+            />
+            <button
+              onClick={handleSaveName}
+              disabled={isSavingName}
+              className="px-3 py-1 text-sm rounded bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+              data-testid="button-save-name"
+            >
+              {isSavingName ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save"}
+            </button>
+            <button
+              onClick={() => setIsEditingName(false)}
+              className="px-3 py-1 text-sm rounded bg-muted hover:bg-muted/80"
+              data-testid="button-cancel-name"
+            >
+              Cancel
+            </button>
+          </div>
+        ) : (
+          <div className="flex items-center gap-2">
+            <h1 className="text-2xl font-bold">{dataset.name}</h1>
+            <button
+              onClick={() => {
+                setEditedName(dataset.name);
+                setIsEditingName(true);
+              }}
+              className="p-1 rounded hover:bg-muted transition-colors"
+              title="Rename dataset"
+              data-testid="button-edit-name"
+            >
+              <Pencil className="h-4 w-4 text-muted-foreground" />
+            </button>
+          </div>
+        )}
+        <p className="text-muted-foreground mt-1">{dataset.description || `${records.length} records`}</p>
+      </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Left Column: Config Form */}

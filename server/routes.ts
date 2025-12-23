@@ -155,6 +155,30 @@ export async function registerRoutes(
     }
   });
 
+  // Update Dataset (rename, description)
+  app.patch(api.datasets.update.path, async (req, res) => {
+    try {
+      const input = api.datasets.update.input.parse(req.body);
+      const datasetId = Number(req.params.id);
+      
+      const dataset = await storage.getDataset(datasetId);
+      if (!dataset) {
+        return res.status(404).json({ message: "Dataset not found" });
+      }
+
+      const updated = await storage.updateDataset(datasetId, input);
+      res.json(updated);
+    } catch (err) {
+      if (err instanceof z.ZodError) {
+        return res.status(400).json({
+          message: err.errors[0].message,
+          field: err.errors[0].path.join('.'),
+        });
+      }
+      throw err;
+    }
+  });
+
   return httpServer;
 }
 

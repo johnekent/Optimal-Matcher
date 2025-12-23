@@ -98,6 +98,19 @@ export const api = {
         404: errorSchemas.notFound,
         400: errorSchemas.validation,
       }
+    },
+    update: {
+      method: 'PATCH' as const,
+      path: '/api/datasets/:id',
+      input: z.object({
+        name: z.string().min(1).optional(),
+        description: z.string().optional(),
+      }),
+      responses: {
+        200: z.custom<typeof datasets.$inferSelect>(),
+        404: errorSchemas.notFound,
+        400: errorSchemas.validation,
+      }
     }
   },
 };

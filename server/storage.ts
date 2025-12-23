@@ -19,6 +19,7 @@ export interface IStorage {
   getDatasets(): Promise<Dataset[]>;
   getDataset(id: number): Promise<Dataset | undefined>;
   createDataset(dataset: InsertDataset, recordsData: Record<string, any>[]): Promise<Dataset>;
+  updateDataset(id: number, updates: { name?: string; description?: string }): Promise<Dataset | undefined>;
   
   // Field analysis operations
   extractFields(datasetId: number, forceRefresh?: boolean): Promise<FieldAnalysisItem[]>;
@@ -59,6 +60,15 @@ export class DatabaseStorage implements IStorage {
       
       return newDataset;
     });
+  }
+
+  async updateDataset(id: number, updates: { name?: string; description?: string }): Promise<Dataset | undefined> {
+    const [updated] = await db
+      .update(datasets)
+      .set(updates)
+      .where(eq(datasets.id, id))
+      .returning();
+    return updated;
   }
 
   async getDatasetRecords(datasetId: number): Promise<RecordItem[]> {
