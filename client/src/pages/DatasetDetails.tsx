@@ -3,8 +3,8 @@ import { useRoute, Link } from "wouter";
 import { useDataset, useOptimizeDataset } from "@/hooks/use-datasets";
 import { PageHeader } from "@/components/PageHeader";
 import { OptimizationResults } from "@/components/OptimizationResults";
-import { ArrowLeft, Loader2, Sparkles, Plus, Trash2, Info } from "lucide-react";
-import { OptimizationRequest, OptimizationResult } from "@shared/schema";
+import { ArrowLeft, Loader2, Sparkles, Plus, Trash2, Info, BarChart3 } from "lucide-react";
+import { OptimizationRequest, OptimizationResult, FieldAnalysisItem } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
 import { motion, AnimatePresence } from "framer-motion";
 import { api } from "@shared/routes";
@@ -73,15 +73,20 @@ export default function DatasetDetails() {
   const [requiredValuesInput, setRequiredValuesInput] = useState("");
   const [limit, setLimit] = useState<number | undefined>(undefined);
   const [result, setResult] = useState<OptimizationResult | null>(null);
+  const [fieldAnalysis, setFieldAnalysis] = useState<FieldAnalysisItem[]>([]);
+  const [extractingFields, setExtractingFields] = useState(false);
 
   useEffect(() => {
     if (id && !loadingRecords) {
       setLoadingRecords(true);
-      fetch(api.datasets.getRecords.path.replace(":id", String(id)))
-        .then(r => r.json())
-        .then(data => {
-          setRecords(data);
-          setFields(analyzeFields(data));
+      Promise.all([
+        fetch(api.datasets.getRecords.path.replace(":id", String(id))).then(r => r.json()),
+        fetch(api.datasets.getFieldAnalysis.path.replace(":id", String(id))).then(r => r.json()).catch(() => [])
+      ])
+        .then(([recordsData, analysisData]) => {
+          setRecords(recordsData);
+          setFields(analyzeFields(recordsData));
+          setFieldAnalysis(analysisData);
           setLoadingRecords(false);
         })
         .catch(() => setLoadingRecords(false));
@@ -104,6 +109,20 @@ export default function DatasetDetails() {
     // @ts-ignore
     newFilters[index][field] = value;
     setFilters(newFilters);
+  };
+
+  const handleExtractFields = async () => {
+    setExtractingFields(true);
+    try {
+      const res = await fetch(api.datasets.extractFields.path.replace(":id", String(id)), { method: "POST" });
+      const data = await res.json();
+      setFieldAnalysis(data);
+      toast({ title: "Success", description: "Fields extracted successfully" });
+    } catch (err: any) {
+      toast({ title: "Error", description: err.message, variant: "destructive" });
+    } finally {
+      setExtractingFields(false);
+    }
   };
 
   const handleOptimize = async (e: React.FormEvent) => {
@@ -153,6 +172,63 @@ export default function DatasetDetails() {
         {/* Left Column: Config Form */}
         <div className="lg:col-span-1 space-y-6">
           <div className="bg-card border border-border rounded-xl p-6 shadow-sm sticky top-6">
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-lg font-semibold flex items-center gap-2">
+                <BarChart3 className="h-5 w-5 text-primary" />
+                Field Analysis
+              </h2>
+            </div>
+            <button
+              onClick={handleExtractFields}
+              disabled={extractingFields}
+              className="w-full px-4 py-2 text-sm font-medium bg-muted text-muted-foreground rounded-lg hover:bg-muted/80 disabled:opacity-50 disabled:cursor-not-allowed transition-colors mb-4 flex items-center justify-center gap-2"
+            >
+              {extractingFields ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Extracting...
+                </>
+              ) : (
+                <>
+                  <BarChart3 className="h-4 w-4" />
+                  Extract Fields
+                </>
+              )}
+            </button>
+            
+            {fieldAnalysis.length > 0 && (
+              <div className="space-y-3 mb-6 max-h-64 overflow-y-auto">
+                {fieldAnalysis.map(field => (
+                  <div key={field.fieldName} className="border border-border rounded-lg p-3 bg-muted/30">
+                    <p className="font-semibold text-sm mb-1">{field.fieldName}</p>
+                    <p className="text-xs text-muted-foreground mb-2 capitalize">{field.dataType}</p>
+                    {field.dataType === "numeric" && (
+                      <div className="text-xs space-y-1 text-muted-foreground">
+                        <p>Min: {(field.metadata as any).min?.toFixed(2)}</p>
+                        <p>Max: {(field.metadata as any).max?.toFixed(2)}</p>
+                        <p>Avg: {(field.metadata as any).avg?.toFixed(2)}</p>
+                      </div>
+                    )}
+                    {field.dataType === "categorical" && (
+                      <div className="text-xs text-muted-foreground">
+                        <p>{(field.metadata as any).count} unique values</p>
+                        {(field.metadata as any).distinctValues?.slice(0, 5).map((v: string) => (
+                          <span key={v} className="inline-block bg-background px-2 py-0.5 rounded mr-1 mt-1">
+                            {v}
+                          </span>
+                        ))}
+                        {(field.metadata as any).distinctValues?.length > 5 && (
+                          <p className="mt-1">+{(field.metadata as any).distinctValues.length - 5} more</p>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="w-full h-px bg-border mb-6" />
+
             <h2 className="text-lg font-semibold mb-6 flex items-center gap-2">
               <Sparkles className="h-5 w-5 text-primary" />
               Optimization Config

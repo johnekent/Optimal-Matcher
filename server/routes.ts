@@ -53,6 +53,42 @@ export async function registerRoutes(
     }
   });
 
+  // Extract Fields
+  app.post(api.datasets.extractFields.path, async (req, res) => {
+    try {
+      const datasetId = Number(req.params.id);
+      
+      // Check if dataset exists
+      const dataset = await storage.getDataset(datasetId);
+      if (!dataset) {
+        return res.status(404).json({ message: "Dataset not found" });
+      }
+
+      const analysis = await storage.extractFields(datasetId);
+      res.json(analysis);
+    } catch (err) {
+      throw err;
+    }
+  });
+
+  // Get Field Analysis
+  app.get(api.datasets.getFieldAnalysis.path, async (req, res) => {
+    try {
+      const datasetId = Number(req.params.id);
+      
+      // Check if dataset exists
+      const dataset = await storage.getDataset(datasetId);
+      if (!dataset) {
+        return res.status(404).json({ message: "Dataset not found" });
+      }
+
+      const analysis = await storage.getFieldAnalysis(datasetId);
+      res.json(analysis);
+    } catch (err) {
+      throw err;
+    }
+  });
+
   // Run Optimization
   app.post(api.datasets.optimize.path, async (req, res) => {
     try {

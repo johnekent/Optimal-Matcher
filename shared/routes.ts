@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { datasets, records, insertDatasetSchema, optimizationRequestSchema } from './schema';
+import { datasets, records, fieldAnalysis, insertDatasetSchema, optimizationRequestSchema } from './schema';
 
 export const errorSchemas = {
   validation: z.object({
@@ -36,6 +36,22 @@ export const api = {
       path: '/api/datasets/:id/records',
       responses: {
         200: z.array(z.custom<typeof records.$inferSelect>()),
+        404: errorSchemas.notFound,
+      },
+    },
+    extractFields: {
+      method: 'POST' as const,
+      path: '/api/datasets/:id/extract-fields',
+      responses: {
+        200: z.array(z.custom<typeof fieldAnalysis.$inferSelect>()),
+        404: errorSchemas.notFound,
+      },
+    },
+    getFieldAnalysis: {
+      method: 'GET' as const,
+      path: '/api/datasets/:id/field-analysis',
+      responses: {
+        200: z.array(z.custom<typeof fieldAnalysis.$inferSelect>()),
         404: errorSchemas.notFound,
       },
     },

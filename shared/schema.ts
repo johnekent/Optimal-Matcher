@@ -20,6 +20,16 @@ export const records = pgTable("records", {
   data: jsonb("data").notNull(),
 });
 
+// Field analysis extracted from datasets
+export const fieldAnalysis = pgTable("field_analysis", {
+  id: serial("id").primaryKey(),
+  datasetId: serial("dataset_id").references(() => datasets.id),
+  fieldName: text("field_name").notNull(),
+  dataType: text("data_type").notNull(), // "numeric", "categorical", "date", "string", "boolean"
+  metadata: jsonb("metadata").notNull(), // { distinctValues: [...], min, max, avg } etc
+  extractedAt: timestamp("extracted_at").defaultNow(),
+});
+
 // === SCHEMAS ===
 
 export const insertDatasetSchema = createInsertSchema(datasets).omit({ id: true, createdAt: true });
@@ -29,6 +39,7 @@ export const insertRecordSchema = createInsertSchema(records).omit({ id: true })
 
 export type Dataset = typeof datasets.$inferSelect;
 export type RecordItem = typeof records.$inferSelect;
+export type FieldAnalysisItem = typeof fieldAnalysis.$inferSelect;
 export type InsertDataset = z.infer<typeof insertDatasetSchema>;
 
 // Request to upload a dataset (usually multipart, but we define the metadata part here)

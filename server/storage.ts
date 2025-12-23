@@ -2,11 +2,13 @@ import { db } from "./db";
 import {
   datasets,
   records,
+  fieldAnalysis,
   type Dataset,
   type InsertDataset,
   type RecordItem,
   type OptimizationRequest,
-  type OptimizationResult
+  type OptimizationResult,
+  type FieldAnalysisItem
 } from "@shared/schema";
 import { eq, inArray } from "drizzle-orm";
 
@@ -15,6 +17,10 @@ export interface IStorage {
   getDatasets(): Promise<Dataset[]>;
   getDataset(id: number): Promise<Dataset | undefined>;
   createDataset(dataset: InsertDataset, recordsData: Record<string, any>[]): Promise<Dataset>;
+  
+  // Field analysis operations
+  extractFields(datasetId: number): Promise<FieldAnalysisItem[]>;
+  getFieldAnalysis(datasetId: number): Promise<FieldAnalysisItem[]>;
   
   // Optimization operations
   getDatasetRecords(datasetId: number): Promise<RecordItem[]>;
@@ -51,6 +57,68 @@ export class DatabaseStorage implements IStorage {
 
   async getDatasetRecords(datasetId: number): Promise<RecordItem[]> {
     return await db.select().from(records).where(eq(records.datasetId, datasetId));
+  }
+
+  async extractFields(datasetId: number): Promise<FieldAnalysisItem[]> {
+    const allRecords = await this.getDatasetRecords(datasetId);
+    if (allRecords.length === 0) return [];
+
+    // Clear existing analysis
+    await db.delete(fieldAnalysis).where(eq(fieldAnalysis.datasetId, datasetId));
+
+    const firstRecord = allRecords[0].data as Record<string, any>;
+    const fieldsList: FieldAnalysisItem[] = [];
+
+    for (const fieldName of Object.keys(firstRecord)) {
+      const values = allRecords
+        .map(r => (r.data as Record<string, any>)[fieldName])
+        .filter(v => v !== null && v !== undefined && v !== "");
+
+      if (values.length === 0) continue;
+
+      // Detect if numeric
+      const numericValues = values.filter(v => 
+        typeof v === "number" || (!isNaN(Number(v)) && String(v).trim() !== "")
+      );
+      const isNumeric = numericValues.length > 0 && numericValues.length === values.length;
+
+      let dataType = "string";
+      let metadata: Record<string, any> = {};
+
+      if (isNumeric) {
+        dataType = "numeric";
+        const nums = numericValues.map(v => Number(v));
+        metadata = {
+          min: Math.min(...nums),
+          max: Math.max(...nums),
+          avg: nums.reduce((a, b) => a + b, 0) / nums.length,
+          count: nums.length
+        };
+      } else {
+        dataType = "categorical";
+        const distinct = Array.from(new Set(values.map(v => String(v)))).sort();
+        metadata = {
+          distinctValues: distinct,
+          count: distinct.length,
+          totalRecords: values.length
+        };
+      }
+
+      const [analysis] = await db.insert(fieldAnalysis).values({
+        datasetId,
+        fieldName,
+        dataType,
+        metadata
+      }).returning();
+
+      fieldsList.push(analysis);
+    }
+
+    return fieldsList;
+  }
+
+  async getFieldAnalysis(datasetId: number): Promise<FieldAnalysisItem[]> {
+    return await db.select().from(fieldAnalysis).where(eq(fieldAnalysis.datasetId, datasetId));
   }
 
   async runOptimization(datasetId: number, request: OptimizationRequest): Promise<OptimizationResult> {
