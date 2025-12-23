@@ -308,8 +308,8 @@ export default function DatasetDetails() {
                       </button>
                     </div>
 
-                    {/* Field List with Details */}
-                    <div className="space-y-2 max-h-64 overflow-y-auto">
+                    {/* Field List with Details - 2 columns */}
+                    <div className="grid grid-cols-2 gap-1.5 max-h-72 overflow-y-auto">
                       {fields.map(field => {
                         const analysis = fieldAnalysis.find(f => f.fieldName === field.name);
                         const isSelected = displayFieldNames.has(field.name);
@@ -320,21 +320,19 @@ export default function DatasetDetails() {
                             key={field.name}
                             type="button"
                             onClick={() => handleToggleDisplayField(field.name)}
-                            className={`w-full text-left p-2 rounded-md border transition-colors ${
+                            className={`text-left p-1.5 rounded-md border transition-colors ${
                               isSelected
                                 ? 'bg-primary/10 border-primary/30'
                                 : 'bg-muted/30 border-border hover:bg-muted/50'
                             }`}
                             data-testid={`chip-display-${field.name}`}
                           >
-                            <div className="flex items-center justify-between gap-2">
-                              <div className="flex items-center gap-2 min-w-0">
-                                {isSelected && <Check className="h-3 w-3 flex-shrink-0 text-primary" />}
-                                <span className={`text-xs font-medium truncate ${isSelected ? 'text-primary' : 'text-foreground'}`}>
-                                  {field.name}
-                                </span>
-                              </div>
-                              <span className={`text-[10px] px-1.5 py-0.5 rounded flex-shrink-0 ${
+                            <div className="flex items-center gap-1">
+                              {isSelected && <Check className="h-2.5 w-2.5 flex-shrink-0 text-primary" />}
+                              <span className={`text-[10px] font-medium truncate ${isSelected ? 'text-primary' : 'text-foreground'}`}>
+                                {field.name}
+                              </span>
+                              <span className={`text-[8px] px-1 py-0.5 rounded flex-shrink-0 ml-auto ${
                                 field.isNumeric 
                                   ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400' 
                                   : 'bg-amber-500/10 text-amber-600 dark:text-amber-400'
@@ -342,18 +340,17 @@ export default function DatasetDetails() {
                                 {field.type}
                               </span>
                             </div>
-                            <div className="mt-1 text-[10px] text-muted-foreground">
+                            <div className="text-[9px] text-muted-foreground truncate mt-0.5">
                               {field.isNumeric && metadata.min !== undefined && metadata.max !== undefined ? (
-                                <span>Range: {metadata.min} - {metadata.max}</span>
-                              ) : field.isNumeric ? (
-                                <span>Example: {String(field.sampleValue)}</span>
+                                <span>{metadata.min} - {metadata.max}</span>
                               ) : metadata.count ? (
-                                <span>{metadata.count} unique values</span>
+                                <span>{metadata.count} unique</span>
                               ) : field.uniqueValues ? (
-                                <span>{field.uniqueValues.length} unique: {field.uniqueValues.slice(0, 3).join(", ")}{field.uniqueValues.length > 3 ? "..." : ""}</span>
-                              ) : (
-                                <span>Example: {String(field.sampleValue).slice(0, 30)}{String(field.sampleValue).length > 30 ? "..." : ""}</span>
-                              )}
+                                <span>{field.uniqueValues.length} unique</span>
+                              ) : null}
+                            </div>
+                            <div className="text-[9px] text-muted-foreground/70 truncate italic">
+                              {String(field.sampleValue).slice(0, 20)}{String(field.sampleValue).length > 20 ? "..." : ""}
                             </div>
                           </button>
                         );
