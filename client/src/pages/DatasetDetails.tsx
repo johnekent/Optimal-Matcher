@@ -78,6 +78,7 @@ export default function DatasetDetails() {
   const [extractingFields, setExtractingFields] = useState(false);
   const [displayFieldNames, setDisplayFieldNames] = useState<Set<string>>(new Set());
   const [savingDisplay, setSavingDisplay] = useState(false);
+  const [fieldWarnings, setFieldWarnings] = useState<string[]>([]);
 
   useEffect(() => {
     if (id && !loadingRecords) {
@@ -121,9 +122,53 @@ export default function DatasetDetails() {
     setExtractingFields(true);
     try {
       const res = await fetch(api.datasets.extractFields.path.replace(":id", String(id)), { method: "POST" });
-      const data = await res.json();
-      setFieldAnalysis(data);
-      toast({ title: "Success", description: "Fields extracted successfully" });
+      const newAnalysis = await res.json();
+      
+      // Compare old and new fields to reapply display selections with warnings
+      const oldFieldNames = new Set(fieldAnalysis.map(f => f.fieldName));
+      const newFieldNames = new Set(newAnalysis.map(f => f.fieldName));
+      const warnings: string[] = [];
+      let appliedCount = 0;
+      
+      // Check for removed fields
+      const removedFields = Array.from(oldFieldNames).filter(f => !newFieldNames.has(f) && displayFieldNames.has(f));
+      if (removedFields.length > 0) {
+        warnings.push(`Removed fields no longer available: ${removedFields.join(", ")}`);
+      }
+      
+      // Check for new fields
+      const newFields = Array.from(newFieldNames).filter(f => !oldFieldNames.has(f));
+      if (newFields.length > 0) {
+        warnings.push(`New fields added: ${newFields.join(", ")}`);
+      }
+      
+      // Reapply previous display field selections where possible
+      const reappliedFields = new Set<string>();
+      displayFieldNames.forEach(fieldName => {
+        if (newFieldNames.has(fieldName)) {
+          reappliedFields.add(fieldName);
+          appliedCount++;
+        }
+      });
+      
+      setFieldAnalysis(newAnalysis);
+      setDisplayFieldNames(reappliedFields);
+      setFieldWarnings(warnings);
+      
+      if (appliedCount > 0 && warnings.length > 0) {
+        toast({ 
+          title: "Fields Extracted", 
+          description: `Reapplied ${appliedCount} display field(s). See warnings below.`,
+          variant: "default"
+        });
+      } else if (appliedCount > 0) {
+        toast({ 
+          title: "Success", 
+          description: `Fields extracted. Reapplied ${appliedCount} display field(s).` 
+        });
+      } else {
+        toast({ title: "Success", description: "Fields extracted successfully" });
+      }
     } catch (err: any) {
       toast({ title: "Error", description: err.message, variant: "destructive" });
     } finally {
@@ -260,6 +305,15 @@ export default function DatasetDetails() {
               )}
             </button>
             
+            {fieldWarnings.length > 0 && (
+              <div className="mb-4 p-3 bg-amber-500/10 border border-amber-500/30 rounded-lg">
+                <p className="text-xs font-semibold text-amber-700 dark:text-amber-300 mb-1">Field Extraction Warnings:</p>
+                {fieldWarnings.map((warning, idx) => (
+                  <p key={idx} className="text-xs text-amber-600 dark:text-amber-200">{warning}</p>
+                ))}
+              </div>
+            )}
+            
             {fieldAnalysis.length > 0 && (
               <>
                 <div className="space-y-2 mb-3 max-h-64 overflow-y-auto">
@@ -303,8 +357,9 @@ export default function DatasetDetails() {
                     onClick={handleSaveDisplayFields}
                     disabled={savingDisplay}
                     className="w-full px-3 py-2 text-xs font-medium bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50 transition-colors"
+                    data-testid="button-save-display-fields"
                   >
-                    {savingDisplay ? "Saving..." : "Save Display Fields"}
+                    {savingDisplay ? "Saving..." : "Save Display Fields"} ({displayFieldNames.size})
                   </button>
                 )}
               </>
