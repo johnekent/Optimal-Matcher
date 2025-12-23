@@ -488,11 +488,11 @@ export default function DatasetDetails() {
                 </select>
                 
                 {compositionField && Object.keys(compositionBounds).length > 0 && (
-                  <div className="flex flex-wrap gap-1 max-h-32 overflow-y-auto p-1">
+                  <div className="grid grid-cols-2 gap-1 max-h-32 overflow-y-auto p-1">
                     {Object.entries(compositionBounds).map(([value, count]) => (
                       <div 
                         key={value} 
-                        className={`inline-flex items-center gap-0.5 rounded-full border text-xs ${
+                        className={`flex items-center gap-0.5 rounded-full border text-xs ${
                           count > 0 
                             ? 'bg-primary/10 border-primary/30 text-primary' 
                             : 'bg-muted/50 border-border text-muted-foreground'
@@ -501,23 +501,23 @@ export default function DatasetDetails() {
                         <button
                           type="button"
                           onClick={() => handleCompositionBoundChange(value, count - 1)}
-                          className="w-5 h-5 flex items-center justify-center rounded-full hover:bg-background/50"
+                          className="w-5 h-5 flex-shrink-0 flex items-center justify-center rounded-full hover:bg-background/50"
                           data-testid={`button-minus-${value}`}
                         >
                           <Minus className="h-2.5 w-2.5" />
                         </button>
-                        <span className="px-1 truncate max-w-[80px]" title={value}>{value}</span>
+                        <span className="flex-1 truncate text-left" title={value}>{value}</span>
                         <input
                           type="number"
                           min="0"
                           value={count}
                           onChange={e => handleCompositionBoundChange(value, parseInt(e.target.value) || 0)}
-                          className="w-6 text-center text-xs font-semibold bg-transparent border-none focus:outline-none focus:ring-0 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                          className="w-6 flex-shrink-0 text-center text-xs font-semibold bg-transparent border-none focus:outline-none focus:ring-0 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                         />
                         <button
                           type="button"
                           onClick={() => handleCompositionBoundChange(value, count + 1)}
-                          className="w-5 h-5 flex items-center justify-center rounded-full hover:bg-background/50"
+                          className="w-5 h-5 flex-shrink-0 flex items-center justify-center rounded-full hover:bg-background/50"
                           data-testid={`button-plus-${value}`}
                         >
                           <Plus className="h-2.5 w-2.5" />
