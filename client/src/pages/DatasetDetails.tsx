@@ -316,39 +316,40 @@ export default function DatasetDetails() {
             
             {fieldAnalysis.length > 0 && (
               <>
-                <div className="space-y-2 mb-3 max-h-64 overflow-y-auto">
+                <div className="space-y-1 mb-3 max-h-64 overflow-y-auto">
                   {fieldAnalysis.map(field => (
                     <button
                       key={field.fieldName}
                       onClick={() => handleToggleDisplayField(field.fieldName)}
-                      className={`w-full text-left border border-border rounded-lg p-3 transition-colors ${
+                      className={`w-full text-left border border-border rounded-md px-2 py-1.5 transition-colors ${
                         displayFieldNames.has(field.fieldName)
                           ? 'bg-green-500/10 border-green-500/30'
                           : 'bg-muted/30 hover:bg-muted/50'
                       }`}
                     >
-                      <p className="font-semibold text-sm mb-1">{field.fieldName}</p>
-                      <p className="text-xs text-muted-foreground mb-2 capitalize">{field.dataType}</p>
-                      {field.dataType === "numeric" && (
-                        <div className="text-xs space-y-1 text-muted-foreground">
-                          <p>Min: {(field.metadata as any).min?.toFixed(2)}</p>
-                          <p>Max: {(field.metadata as any).max?.toFixed(2)}</p>
-                          <p>Avg: {(field.metadata as any).avg?.toFixed(2)}</p>
-                        </div>
-                      )}
-                      {field.dataType === "categorical" && (
-                        <div className="text-xs text-muted-foreground">
-                          <p>{(field.metadata as any).count} unique values</p>
-                          {(field.metadata as any).distinctValues?.slice(0, 5).map((v: string) => (
-                            <span key={v} className="inline-block bg-background px-2 py-0.5 rounded mr-1 mt-1">
-                              {v}
-                            </span>
-                          ))}
-                          {(field.metadata as any).distinctValues?.length > 5 && (
-                            <p className="mt-1">+{(field.metadata as any).distinctValues.length - 5} more</p>
-                          )}
-                        </div>
-                      )}
+                      <div className="flex items-center gap-2">
+                        <span className="font-medium text-sm truncate">{field.fieldName}</span>
+                        <span className={`text-[10px] px-1.5 py-0.5 rounded uppercase font-medium ${
+                          field.dataType === "numeric" 
+                            ? "bg-blue-500/20 text-blue-600 dark:text-blue-400" 
+                            : "bg-purple-500/20 text-purple-600 dark:text-purple-400"
+                        }`}>
+                          {field.dataType}
+                        </span>
+                      </div>
+                      <div className="text-xs text-muted-foreground mt-0.5 truncate">
+                        {field.dataType === "numeric" && (field.metadata as any).min != null && (
+                          <span>
+                            {(field.metadata as any).min.toFixed(1)} — {(field.metadata as any).max.toFixed(1)} (avg: {(field.metadata as any).avg.toFixed(1)})
+                          </span>
+                        )}
+                        {field.dataType === "categorical" && (field.metadata as any).distinctValues?.length > 0 && (
+                          <span>
+                            {(field.metadata as any).distinctValues.slice(0, 3).join(", ")}
+                            {(field.metadata as any).distinctValues.length > 3 && ` +${(field.metadata as any).distinctValues.length - 3} more`}
+                          </span>
+                        )}
+                      </div>
                     </button>
                   ))}
                 </div>
