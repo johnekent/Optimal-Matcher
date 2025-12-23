@@ -71,6 +71,7 @@ export default function DatasetDetails() {
   const [filters, setFilters] = useState<{key: string, value: string, operator: "eq" | "neq" | "gt" | "lt"}[]>([]);
   const [compositionField, setCompositionField] = useState("");
   const [compositionBounds, setCompositionBounds] = useState<Record<string, number>>({});
+  const [multiRecordCorrelator, setMultiRecordCorrelator] = useState("");
   const [limit, setLimit] = useState<number | undefined>(undefined);
   const [result, setResult] = useState<OptimizationResult | null>(null);
   const [fieldAnalysis, setFieldAnalysis] = useState<FieldAnalysisItem[]>([]);
@@ -190,6 +191,7 @@ export default function DatasetDetails() {
     const payload: OptimizationRequest = {
       weightKey,
       filters: filters.filter(f => f.key && f.value),
+      multiRecordCorrelator: multiRecordCorrelator || undefined,
       limit: limit || undefined,
     };
 
@@ -351,6 +353,33 @@ export default function DatasetDetails() {
                      />
                   </div>
                 </div>
+              </div>
+
+              <div className="w-full h-px bg-border" />
+
+              {/* Multi Record Correlator */}
+              <div>
+                <div className="flex items-start gap-2 mb-2">
+                  <label className="block text-xs font-semibold uppercase text-muted-foreground">Deduplication</label>
+                  <div className="group relative">
+                    <Info className="h-4 w-4 text-muted-foreground cursor-help" />
+                    <div className="hidden group-hover:block absolute left-0 bottom-full mb-2 bg-muted border border-border rounded p-2 text-xs text-muted-foreground w-48 z-10">
+                      Select a field to ensure only one record per unique value is included.
+                    </div>
+                  </div>
+                </div>
+                <select 
+                  value={multiRecordCorrelator}
+                  onChange={e => setMultiRecordCorrelator(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg bg-background border border-border focus:ring-2 focus:ring-primary/20 focus:outline-none"
+                >
+                  <option value="">None - Allow duplicates</option>
+                  {fields.map(field => (
+                    <option key={field.name} value={field.name}>
+                      {field.name}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div className="w-full h-px bg-border" />

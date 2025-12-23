@@ -73,6 +73,7 @@ export const optimizationRequestSchema = z.object({
     key: z.string().describe("The field to group by (e.g., 'position')"),
     requiredValues: z.array(z.string()).describe("List of values that must be present (e.g., ['C', 'PF', ...])")
   }).optional(),
+  multiRecordCorrelator: z.string().optional().describe("Field to use for preventing duplicate records (e.g., 'name')"),
   limit: z.number().optional()
 });
 export type OptimizationRequest = z.infer<typeof optimizationRequestSchema>;

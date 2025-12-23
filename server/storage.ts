@@ -176,27 +176,33 @@ export class DatabaseStorage implements IStorage {
     let selectedRecords: RecordItem[] = [];
     let missingConstraints: string[] = [];
     const usedRecordIds = new Set<number>();
-    const usedPlayerNamesPerCategory = new Map<string, Set<string>>(); // Track player names per constraint category to avoid duplicates
+    const correlatorField = request.multiRecordCorrelator;
+    const usedCorrelatorPerCategory = new Map<string, Set<string>>(); // Track correlator values per constraint category
     
     if (request.constraints) {
       const { key, requiredValues } = request.constraints;
       const weightKey = request.weightKey;
 
-      // For each required value (e.g., Position="C"), find the best UNUSED record with max weight
+      // For each required value (e.g., Country="Croatia"), find the best UNUSED record with max weight
       for (const reqValue of requiredValues) {
         // Initialize set for this category if not exists
-        if (!usedPlayerNamesPerCategory.has(reqValue)) {
-          usedPlayerNamesPerCategory.set(reqValue, new Set());
+        if (!usedCorrelatorPerCategory.has(reqValue)) {
+          usedCorrelatorPerCategory.set(reqValue, new Set());
         }
-        const usedNamesInCategory = usedPlayerNamesPerCategory.get(reqValue)!;
+        const usedInCategory = usedCorrelatorPerCategory.get(reqValue)!;
 
         const candidates = allRecords.filter(r => {
           const data = r.data as Record<string, any>;
-          const playerName = String(data["name"] || "");
-          // Must match the constraint value AND not already be selected AND player name not already used in THIS category
-          return String(data[key]) === reqValue && 
-                 !usedRecordIds.has(r.id) &&
-                 !usedNamesInCategory.has(playerName);
+          // Must match the constraint value AND not already be selected
+          let isValid = String(data[key]) === reqValue && !usedRecordIds.has(r.id);
+          
+          // If correlator field is set, also check it hasn't been used in this category
+          if (isValid && correlatorField) {
+            const correlatorValue = String(data[correlatorField] || "");
+            isValid = !usedInCategory.has(correlatorValue);
+          }
+          
+          return isValid;
         });
 
         if (candidates.length === 0) {
@@ -205,7 +211,6 @@ export class DatabaseStorage implements IStorage {
         }
 
         // Find max weight among available candidates
-        // Assuming weight is numeric
         candidates.sort((a, b) => {
           const weightA = Number((a.data as Record<string, any>)[weightKey]) || 0;
           const weightB = Number((b.data as Record<string, any>)[weightKey]) || 0;
@@ -214,13 +219,17 @@ export class DatabaseStorage implements IStorage {
 
         // Pick the best one and mark it as used
         const selected = candidates[0];
-        const playerName = String((selected.data as Record<string, any>)["name"] || "");
         selectedRecords.push(selected);
         usedRecordIds.add(selected.id);
-        usedNamesInCategory.add(playerName);
+        
+        // If correlator field is set, track it for this category
+        if (correlatorField) {
+          const correlatorValue = String((selected.data as Record<string, any>)[correlatorField] || "");
+          usedInCategory.add(correlatorValue);
+        }
       }
     } else {
-      // No structural constraints? Just pick top N by weight, ensuring unique player names
+      // No structural constraints? Just pick top N by weight
       const weightKey = request.weightKey;
       allRecords.sort((a, b) => {
           const weightA = Number((a.data as Record<string, any>)[weightKey]) || 0;
@@ -229,14 +238,19 @@ export class DatabaseStorage implements IStorage {
       });
       
       const limit = request.limit || 10;
+      const usedCorrelatorValues = new Set<string>();
+      
       for (const record of allRecords) {
         if (selectedRecords.length >= limit) break;
         
-        const playerName = String((record.data as Record<string, any>)["name"] || "");
-        if (!usedPlayerNames.has(playerName)) {
-          selectedRecords.push(record);
-          usedPlayerNames.add(playerName);
+        // If correlator field is set, check if value was already used
+        if (correlatorField) {
+          const correlatorValue = String((record.data as Record<string, any>)[correlatorField] || "");
+          if (usedCorrelatorValues.has(correlatorValue)) continue;
+          usedCorrelatorValues.add(correlatorValue);
         }
+        
+        selectedRecords.push(record);
       }
     }
 
