@@ -71,7 +71,7 @@ export default function DatasetDetails() {
   const [filters, setFilters] = useState<{key: string, value: string, operator: "eq" | "neq" | "gt" | "lt"}[]>([]);
   const [compositionField, setCompositionField] = useState("");
   const [compositionBounds, setCompositionBounds] = useState<Record<string, number>>({});
-  const [multiRecordCorrelator, setMultiRecordCorrelator] = useState("");
+  const [multiRecordCorrelator, setMultiRecordCorrelator] = useState<string[]>([]);
   const [limit, setLimit] = useState<number | undefined>(undefined);
   const [result, setResult] = useState<OptimizationResult | null>(null);
   const [fieldAnalysis, setFieldAnalysis] = useState<FieldAnalysisItem[]>([]);
@@ -191,7 +191,7 @@ export default function DatasetDetails() {
     const payload: OptimizationRequest = {
       weightKey,
       filters: filters.filter(f => f.key && f.value),
-      multiRecordCorrelator: multiRecordCorrelator || undefined,
+      multiRecordCorrelator: multiRecordCorrelator.length > 0 ? multiRecordCorrelator : undefined,
       limit: limit || undefined,
     };
 
@@ -364,22 +364,38 @@ export default function DatasetDetails() {
                   <div className="group relative">
                     <Info className="h-4 w-4 text-muted-foreground cursor-help" />
                     <div className="hidden group-hover:block absolute left-0 bottom-full mb-2 bg-muted border border-border rounded p-2 text-xs text-muted-foreground w-48 z-10">
-                      Select a field to ensure only one record per unique value is included.
+                      Select one or more fields to create a composite key for deduplication. Only one record per unique combination will be included.
                     </div>
                   </div>
                 </div>
-                <select 
-                  value={multiRecordCorrelator}
-                  onChange={e => setMultiRecordCorrelator(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg bg-background border border-border focus:ring-2 focus:ring-primary/20 focus:outline-none"
-                >
-                  <option value="">None - Allow duplicates</option>
-                  {fields.map(field => (
-                    <option key={field.name} value={field.name}>
-                      {field.name}
-                    </option>
-                  ))}
-                </select>
+                <div className="space-y-2 max-h-48 overflow-y-auto border border-border rounded-lg p-3 bg-muted/20">
+                  {fields.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">No fields available</p>
+                  ) : (
+                    fields.map(field => (
+                      <label key={field.name} className="flex items-center gap-2 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={multiRecordCorrelator.includes(field.name)}
+                          onChange={e => {
+                            if (e.target.checked) {
+                              setMultiRecordCorrelator([...multiRecordCorrelator, field.name]);
+                            } else {
+                              setMultiRecordCorrelator(multiRecordCorrelator.filter(f => f !== field.name));
+                            }
+                          }}
+                          className="rounded"
+                        />
+                        <span className="text-sm">{field.name}</span>
+                      </label>
+                    ))
+                  )}
+                </div>
+                {multiRecordCorrelator.length > 0 && (
+                  <p className="text-xs text-muted-foreground mt-2">
+                    Using composite key: {multiRecordCorrelator.join(" + ")}
+                  </p>
+                )}
               </div>
 
               <div className="w-full h-px bg-border" />

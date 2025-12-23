@@ -176,8 +176,13 @@ export class DatabaseStorage implements IStorage {
     let selectedRecords: RecordItem[] = [];
     let missingConstraints: string[] = [];
     const usedRecordIds = new Set<number>();
-    const correlatorField = request.multiRecordCorrelator;
-    const usedCorrelatorPerCategory = new Map<string, Set<string>>(); // Track correlator values per constraint category
+    const correlatorFields = request.multiRecordCorrelator || [];
+    const usedCorrelatorPerCategory = new Map<string, Set<string>>(); // Track composite keys per constraint category
+    
+    // Helper function to create composite key from multiple fields
+    const getCompositeKey = (data: Record<string, any>, fields: string[]): string => {
+      return fields.map(f => String(data[f] || "")).join("||");
+    };
     
     if (request.constraints) {
       const { key, requiredValues } = request.constraints;
@@ -196,10 +201,10 @@ export class DatabaseStorage implements IStorage {
           // Must match the constraint value AND not already be selected
           let isValid = String(data[key]) === reqValue && !usedRecordIds.has(r.id);
           
-          // If correlator field is set, also check it hasn't been used in this category
-          if (isValid && correlatorField) {
-            const correlatorValue = String(data[correlatorField] || "");
-            isValid = !usedInCategory.has(correlatorValue);
+          // If correlator fields are set, also check composite key hasn't been used in this category
+          if (isValid && correlatorFields.length > 0) {
+            const compositeKey = getCompositeKey(data, correlatorFields);
+            isValid = !usedInCategory.has(compositeKey);
           }
           
           return isValid;
@@ -222,10 +227,10 @@ export class DatabaseStorage implements IStorage {
         selectedRecords.push(selected);
         usedRecordIds.add(selected.id);
         
-        // If correlator field is set, track it for this category
-        if (correlatorField) {
-          const correlatorValue = String((selected.data as Record<string, any>)[correlatorField] || "");
-          usedInCategory.add(correlatorValue);
+        // If correlator fields are set, track composite key for this category
+        if (correlatorFields.length > 0) {
+          const compositeKey = getCompositeKey(selected.data as Record<string, any>, correlatorFields);
+          usedInCategory.add(compositeKey);
         }
       }
     } else {
@@ -238,16 +243,16 @@ export class DatabaseStorage implements IStorage {
       });
       
       const limit = request.limit || 10;
-      const usedCorrelatorValues = new Set<string>();
+      const usedCompositeKeys = new Set<string>();
       
       for (const record of allRecords) {
         if (selectedRecords.length >= limit) break;
         
-        // If correlator field is set, check if value was already used
-        if (correlatorField) {
-          const correlatorValue = String((record.data as Record<string, any>)[correlatorField] || "");
-          if (usedCorrelatorValues.has(correlatorValue)) continue;
-          usedCorrelatorValues.add(correlatorValue);
+        // If correlator fields are set, check if composite key was already used
+        if (correlatorFields.length > 0) {
+          const compositeKey = getCompositeKey(record.data as Record<string, any>, correlatorFields);
+          if (usedCompositeKeys.has(compositeKey)) continue;
+          usedCompositeKeys.add(compositeKey);
         }
         
         selectedRecords.push(record);
