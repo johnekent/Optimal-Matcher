@@ -287,59 +287,83 @@ export default function DatasetDetails() {
                   className="border-t border-border overflow-hidden"
                 >
                   <div className="p-4 space-y-4">
-                    {/* Extract Fields */}
-                    <div>
-                      <div className="flex items-center justify-between mb-2">
-                        <div className="flex items-center gap-2">
-                          <RefreshCw className="h-3.5 w-3.5 text-muted-foreground" />
-                          <span className="text-xs font-medium">Field Analysis</span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={extractFields}
-                          disabled={isExtracting}
-                          className="flex items-center gap-1 px-2 py-1 text-xs rounded bg-muted hover:bg-muted/80 transition-colors disabled:opacity-50"
-                          data-testid="button-extract-fields"
-                        >
-                          {isExtracting ? (
-                            <Loader2 className="h-3 w-3 animate-spin" />
-                          ) : (
-                            <RefreshCw className="h-3 w-3" />
-                          )}
-                          Re-extract
-                        </button>
+                    {/* Extract Fields Header */}
+                    <div className="flex items-center justify-between mb-3">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-medium">{numericFields.length} numeric, {categoricalFields.length} categorical</span>
                       </div>
-                      <p className="text-xs text-muted-foreground">
-                        {numericFields.length} numeric, {categoricalFields.length} categorical
-                      </p>
+                      <button
+                        type="button"
+                        onClick={extractFields}
+                        disabled={isExtracting}
+                        className="flex items-center gap-1 px-2 py-1 text-xs rounded bg-muted hover:bg-muted/80 transition-colors disabled:opacity-50"
+                        data-testid="button-extract-fields"
+                      >
+                        {isExtracting ? (
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                        ) : (
+                          <RefreshCw className="h-3 w-3" />
+                        )}
+                        Re-extract
+                      </button>
                     </div>
 
-                    {/* Display Fields Selection */}
-                    <div>
-                      <div className="flex items-center gap-2 mb-2">
-                        <Eye className="h-3.5 w-3.5 text-muted-foreground" />
-                        <span className="text-xs font-medium">Display Fields</span>
-                        <span className="text-xs text-muted-foreground">({displayFieldNames.size} selected)</span>
-                      </div>
-                      <div className="grid grid-cols-2 gap-1 max-h-48 overflow-y-auto">
-                        {fields.map(field => (
+                    {/* Field List with Details */}
+                    <div className="space-y-2 max-h-64 overflow-y-auto">
+                      {fields.map(field => {
+                        const analysis = fieldAnalysis.find(f => f.fieldName === field.name);
+                        const isSelected = displayFieldNames.has(field.name);
+                        const metadata = analysis?.metadata as any || {};
+                        
+                        return (
                           <button
                             key={field.name}
                             type="button"
                             onClick={() => handleToggleDisplayField(field.name)}
-                            className={`flex items-center justify-center gap-1 px-2 py-1.5 rounded-md border text-xs transition-colors ${
-                              displayFieldNames.has(field.name)
-                                ? 'bg-primary/10 border-primary/30 text-primary'
-                                : 'bg-muted/50 border-border text-muted-foreground hover:bg-muted'
+                            className={`w-full text-left p-2 rounded-md border transition-colors ${
+                              isSelected
+                                ? 'bg-primary/10 border-primary/30'
+                                : 'bg-muted/30 border-border hover:bg-muted/50'
                             }`}
                             data-testid={`chip-display-${field.name}`}
                           >
-                            {displayFieldNames.has(field.name) && <Check className="h-3 w-3 flex-shrink-0" />}
-                            <span className="truncate">{field.name}</span>
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-2 min-w-0">
+                                {isSelected && <Check className="h-3 w-3 flex-shrink-0 text-primary" />}
+                                <span className={`text-xs font-medium truncate ${isSelected ? 'text-primary' : 'text-foreground'}`}>
+                                  {field.name}
+                                </span>
+                              </div>
+                              <span className={`text-[10px] px-1.5 py-0.5 rounded flex-shrink-0 ${
+                                field.isNumeric 
+                                  ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400' 
+                                  : 'bg-amber-500/10 text-amber-600 dark:text-amber-400'
+                              }`}>
+                                {field.type}
+                              </span>
+                            </div>
+                            <div className="mt-1 text-[10px] text-muted-foreground">
+                              {field.isNumeric && metadata.min !== undefined && metadata.max !== undefined ? (
+                                <span>Range: {metadata.min} - {metadata.max}</span>
+                              ) : field.isNumeric ? (
+                                <span>Example: {String(field.sampleValue)}</span>
+                              ) : metadata.count ? (
+                                <span>{metadata.count} unique values</span>
+                              ) : field.uniqueValues ? (
+                                <span>{field.uniqueValues.length} unique: {field.uniqueValues.slice(0, 3).join(", ")}{field.uniqueValues.length > 3 ? "..." : ""}</span>
+                              ) : (
+                                <span>Example: {String(field.sampleValue).slice(0, 30)}{String(field.sampleValue).length > 30 ? "..." : ""}</span>
+                              )}
+                            </div>
                           </button>
-                        ))}
-                      </div>
+                        );
+                      })}
                     </div>
+                    
+                    <p className="text-[10px] text-muted-foreground mt-2">
+                      <Eye className="h-3 w-3 inline mr-1" />
+                      {displayFieldNames.size} fields selected for display
+                    </p>
                   </div>
                 </motion.div>
               )}
