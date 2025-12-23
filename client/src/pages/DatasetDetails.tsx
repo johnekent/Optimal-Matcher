@@ -415,15 +415,25 @@ export default function DatasetDetails() {
                             </div>
                             <div className="text-[9px] text-muted-foreground truncate mt-0.5">
                               {field.isNumeric && metadata.min !== undefined && metadata.max !== undefined ? (
-                                <span>{metadata.min} - {metadata.max}</span>
+                                <span>Range: {metadata.min} - {metadata.max}</span>
                               ) : metadata.count ? (
-                                <span>{metadata.count} unique</span>
+                                <span>{metadata.count} unique values</span>
                               ) : field.uniqueValues ? (
-                                <span>{field.uniqueValues.length} unique</span>
+                                <span>{field.uniqueValues.length} unique values</span>
                               ) : null}
                             </div>
-                            <div className="text-[9px] text-muted-foreground/70 truncate italic">
-                              {String(field.sampleValue).slice(0, 20)}{String(field.sampleValue).length > 20 ? "..." : ""}
+                            <div className="text-[9px] text-muted-foreground/70 italic mt-0.5">
+                              {field.uniqueValues && field.uniqueValues.length >= 3 ? (
+                                <span>{field.uniqueValues.slice(0, 3).join(", ")}{field.uniqueValues.length > 3 ? ", ..." : ""}</span>
+                              ) : field.uniqueValues && field.uniqueValues.length > 0 ? (
+                                <span>{field.uniqueValues.join(", ")}</span>
+                              ) : metadata.distinctValues && metadata.distinctValues.length >= 3 ? (
+                                <span>{metadata.distinctValues.slice(0, 3).join(", ")}{metadata.distinctValues.length > 3 ? ", ..." : ""}</span>
+                              ) : metadata.distinctValues && metadata.distinctValues.length > 0 ? (
+                                <span>{metadata.distinctValues.join(", ")}</span>
+                              ) : (
+                                <span className="truncate">{String(field.sampleValue).slice(0, 25)}{String(field.sampleValue).length > 25 ? "..." : ""}</span>
+                              )}
                             </div>
                           </button>
                         );
