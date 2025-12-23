@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { OptimizationResult, RecordItem } from "@shared/schema";
-import { AlertCircle, CheckCircle2, Trophy, ChevronLeft, Copy, Check } from "lucide-react";
+import { OptimizationResult, RecordItem, FieldAnalysisItem } from "@shared/schema";
+import { AlertCircle, CheckCircle2, Trophy, ChevronLeft, Copy, Check, Download, Settings2 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 
 interface OptimizationResultsProps {
@@ -8,11 +8,14 @@ interface OptimizationResultsProps {
   constraintField?: string;
   weightField?: string;
   displayFieldNames?: string[];
+  allFields?: FieldAnalysisItem[];
+  onToggleDisplayField?: (fieldName: string) => void;
 }
 
-export function OptimizationResults({ result, constraintField, weightField, displayFieldNames }: OptimizationResultsProps) {
+export function OptimizationResults({ result, constraintField, weightField, displayFieldNames, allFields, onToggleDisplayField }: OptimizationResultsProps) {
   const [selectedRecord, setSelectedRecord] = useState<RecordItem | null>(null);
   const [copiedField, setCopiedField] = useState<string | null>(null);
+  const [showFieldPicker, setShowFieldPicker] = useState(false);
 
   // Get display columns - use configured fields if available, otherwise use defaults
   let displayKeys: string[] = [];
@@ -47,6 +50,41 @@ export function OptimizationResults({ result, constraintField, weightField, disp
     setCopiedField(fieldName);
     setTimeout(() => setCopiedField(null), 2000);
   };
+
+  // Export to CSV
+  const handleExportCSV = () => {
+    const headers = displayKeys;
+    const rows = result.selectedRecords.map(record => {
+      const data = record.data as Record<string, any>;
+      return headers.map(key => {
+        const val = data[key];
+        if (val === null || val === undefined) return '';
+        if (typeof val === 'object') return JSON.stringify(val);
+        const str = String(val);
+        // Escape quotes and wrap in quotes if contains comma
+        if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+          return `"${str.replace(/"/g, '""')}"`;
+        }
+        return str;
+      }).join(',');
+    });
+    
+    const csv = [headers.join(','), ...rows].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'optimized-results.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  // Get all available field names from records
+  const allFieldNames = Array.from(new Set(
+    result.selectedRecords.flatMap(r => Object.keys(r.data as object))
+  ));
+  
+  const displayFieldSet = new Set(displayFieldNames || []);
 
   return (
     <div className="space-y-8 animate-in">
@@ -152,8 +190,56 @@ export function OptimizationResults({ result, constraintField, weightField, disp
             className="bg-card rounded-xl border border-border shadow-sm overflow-hidden"
           >
             <div className="p-4 border-b border-border bg-muted/30">
-              <h3 className="font-semibold">Selected Records ({result.selectedRecords.length})</h3>
-              <p className="text-xs text-muted-foreground mt-1">Click a row to view all fields</p>
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div>
+                  <h3 className="font-semibold">Selected Records ({result.selectedRecords.length})</h3>
+                  <p className="text-xs text-muted-foreground mt-1">Click a row to view all fields</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  {onToggleDisplayField && (
+                    <div className="relative">
+                      <button
+                        onClick={() => setShowFieldPicker(!showFieldPicker)}
+                        className="flex items-center gap-1 px-2 py-1 text-xs rounded-lg border border-border bg-background hover:bg-muted transition-colors"
+                        data-testid="button-toggle-fields"
+                      >
+                        <Settings2 className="h-3 w-3" />
+                        Columns
+                      </button>
+                      {showFieldPicker && (
+                        <div className="absolute right-0 top-full mt-1 z-10 bg-card border border-border rounded-lg shadow-lg p-2 min-w-[160px]">
+                          <p className="text-xs font-medium text-muted-foreground mb-2 px-1">Show columns:</p>
+                          <div className="max-h-48 overflow-y-auto space-y-1">
+                            {allFieldNames.map(fieldName => (
+                              <button
+                                key={fieldName}
+                                onClick={() => onToggleDisplayField(fieldName)}
+                                className={`flex items-center gap-2 w-full px-2 py-1 text-xs rounded transition-colors ${
+                                  displayFieldSet.has(fieldName)
+                                    ? 'bg-primary/10 text-primary'
+                                    : 'hover:bg-muted text-muted-foreground'
+                                }`}
+                                data-testid={`toggle-column-${fieldName}`}
+                              >
+                                {displayFieldSet.has(fieldName) && <Check className="h-3 w-3" />}
+                                <span className="truncate">{fieldName}</span>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  <button
+                    onClick={handleExportCSV}
+                    className="flex items-center gap-1 px-2 py-1 text-xs rounded-lg border border-border bg-background hover:bg-muted transition-colors"
+                    data-testid="button-export-csv"
+                  >
+                    <Download className="h-3 w-3" />
+                    Export
+                  </button>
+                </div>
+              </div>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
