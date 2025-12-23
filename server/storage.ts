@@ -21,7 +21,7 @@ export interface IStorage {
   createDataset(dataset: InsertDataset, recordsData: Record<string, any>[]): Promise<Dataset>;
   
   // Field analysis operations
-  extractFields(datasetId: number): Promise<FieldAnalysisItem[]>;
+  extractFields(datasetId: number, forceRefresh?: boolean): Promise<FieldAnalysisItem[]>;
   getFieldAnalysis(datasetId: number): Promise<FieldAnalysisItem[]>;
   
   // Display field configuration
@@ -65,15 +65,23 @@ export class DatabaseStorage implements IStorage {
     return await db.select().from(records).where(eq(records.datasetId, datasetId));
   }
 
-  async extractFields(datasetId: number): Promise<FieldAnalysisItem[]> {
+  async extractFields(datasetId: number, forceRefresh: boolean = false): Promise<FieldAnalysisItem[]> {
+    // Return cached analysis if exists and not forcing refresh
+    if (!forceRefresh) {
+      const existing = await this.getFieldAnalysis(datasetId);
+      if (existing.length > 0) {
+        return existing;
+      }
+    }
+
     const allRecords = await this.getDatasetRecords(datasetId);
     if (allRecords.length === 0) return [];
 
-    // Clear existing analysis
+    // Clear existing analysis before re-extracting
     await db.delete(fieldAnalysis).where(eq(fieldAnalysis.datasetId, datasetId));
 
     const firstRecord = allRecords[0].data as Record<string, any>;
-    const fieldsList: FieldAnalysisItem[] = [];
+    const analysisData: { datasetId: number; fieldName: string; dataType: string; metadata: Record<string, any> }[] = [];
 
     for (const fieldName of Object.keys(firstRecord)) {
       const values = allRecords
@@ -110,17 +118,16 @@ export class DatabaseStorage implements IStorage {
         };
       }
 
-      const [analysis] = await db.insert(fieldAnalysis).values({
-        datasetId,
-        fieldName,
-        dataType,
-        metadata
-      }).returning();
-
-      fieldsList.push(analysis);
+      analysisData.push({ datasetId, fieldName, dataType, metadata });
     }
 
-    return fieldsList;
+    // Bulk insert all fields at once for better performance
+    if (analysisData.length > 0) {
+      const inserted = await db.insert(fieldAnalysis).values(analysisData).returning();
+      return inserted;
+    }
+
+    return [];
   }
 
   async getFieldAnalysis(datasetId: number): Promise<FieldAnalysisItem[]> {
