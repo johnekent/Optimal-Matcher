@@ -3,12 +3,14 @@ import {
   datasets,
   records,
   fieldAnalysis,
+  displayFields,
   type Dataset,
   type InsertDataset,
   type RecordItem,
   type OptimizationRequest,
   type OptimizationResult,
-  type FieldAnalysisItem
+  type FieldAnalysisItem,
+  type DisplayField
 } from "@shared/schema";
 import { eq, inArray } from "drizzle-orm";
 
@@ -21,6 +23,10 @@ export interface IStorage {
   // Field analysis operations
   extractFields(datasetId: number): Promise<FieldAnalysisItem[]>;
   getFieldAnalysis(datasetId: number): Promise<FieldAnalysisItem[]>;
+  
+  // Display field configuration
+  updateDisplayFields(datasetId: number, fieldNames: string[]): Promise<DisplayField[]>;
+  getDisplayFields(datasetId: number): Promise<DisplayField[]>;
   
   // Optimization operations
   getDatasetRecords(datasetId: number): Promise<RecordItem[]>;
@@ -119,6 +125,31 @@ export class DatabaseStorage implements IStorage {
 
   async getFieldAnalysis(datasetId: number): Promise<FieldAnalysisItem[]> {
     return await db.select().from(fieldAnalysis).where(eq(fieldAnalysis.datasetId, datasetId));
+  }
+
+  async updateDisplayFields(datasetId: number, fieldNames: string[]): Promise<DisplayField[]> {
+    // Clear existing display fields
+    await db.delete(displayFields).where(eq(displayFields.datasetId, datasetId));
+    
+    // Insert new display fields with order
+    const newFields = fieldNames.map((name, idx) => ({
+      datasetId,
+      fieldName: name,
+      displayOrder: idx
+    }));
+
+    if (newFields.length === 0) {
+      return [];
+    }
+
+    return await db.insert(displayFields).values(newFields).returning();
+  }
+
+  async getDisplayFields(datasetId: number): Promise<DisplayField[]> {
+    return await db.select()
+      .from(displayFields)
+      .where(eq(displayFields.datasetId, datasetId))
+      .orderBy(displayFields.displayOrder);
   }
 
   async runOptimization(datasetId: number, request: OptimizationRequest): Promise<OptimizationResult> {

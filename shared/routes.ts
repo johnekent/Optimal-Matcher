@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { datasets, records, fieldAnalysis, insertDatasetSchema, optimizationRequestSchema } from './schema';
+import { datasets, records, fieldAnalysis, displayFields, insertDatasetSchema, optimizationRequestSchema } from './schema';
 
 export const errorSchemas = {
   validation: z.object({
@@ -52,6 +52,25 @@ export const api = {
       path: '/api/datasets/:id/field-analysis',
       responses: {
         200: z.array(z.custom<typeof fieldAnalysis.$inferSelect>()),
+        404: errorSchemas.notFound,
+      },
+    },
+    updateDisplayFields: {
+      method: 'POST' as const,
+      path: '/api/datasets/:id/display-fields',
+      input: z.object({
+        fieldNames: z.array(z.string())
+      }),
+      responses: {
+        200: z.array(z.custom<typeof displayFields.$inferSelect>()),
+        404: errorSchemas.notFound,
+      },
+    },
+    getDisplayFields: {
+      method: 'GET' as const,
+      path: '/api/datasets/:id/display-fields',
+      responses: {
+        200: z.array(z.custom<typeof displayFields.$inferSelect>()),
         404: errorSchemas.notFound,
       },
     },

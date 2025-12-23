@@ -7,30 +7,39 @@ interface OptimizationResultsProps {
   result: OptimizationResult;
   constraintField?: string;
   weightField?: string;
+  displayFieldNames?: string[];
 }
 
-export function OptimizationResults({ result, constraintField, weightField }: OptimizationResultsProps) {
+export function OptimizationResults({ result, constraintField, weightField, displayFieldNames }: OptimizationResultsProps) {
   const [selectedRecord, setSelectedRecord] = useState<RecordItem | null>(null);
   const [copiedField, setCopiedField] = useState<string | null>(null);
 
-  // Get all unique keys from all records to build table headers
-  let allKeys = Array.from(new Set(
-    result.selectedRecords.flatMap(r => Object.keys(r.data as object))
-  ));
+  // Get display columns - use configured fields if available, otherwise use defaults
+  let displayKeys: string[] = [];
   
-  // Prioritize constraint field and weight field in column order
-  const priorityKeys = [];
-  if (constraintField && allKeys.includes(constraintField)) {
-    priorityKeys.push(constraintField);
-    allKeys = allKeys.filter(k => k !== constraintField);
+  if (displayFieldNames && displayFieldNames.length > 0) {
+    // Use configured display fields in order
+    displayKeys = displayFieldNames;
+  } else {
+    // Fallback to default behavior: get all unique keys
+    let allKeys = Array.from(new Set(
+      result.selectedRecords.flatMap(r => Object.keys(r.data as object))
+    ));
+    
+    // Prioritize constraint field and weight field in column order
+    const priorityKeys = [];
+    if (constraintField && allKeys.includes(constraintField)) {
+      priorityKeys.push(constraintField);
+      allKeys = allKeys.filter(k => k !== constraintField);
+    }
+    if (weightField && allKeys.includes(weightField)) {
+      priorityKeys.push(weightField);
+      allKeys = allKeys.filter(k => k !== weightField);
+    }
+    
+    // Combine priority keys first, then others, limit to 6 total columns
+    displayKeys = [...priorityKeys, ...allKeys].slice(0, 6);
   }
-  if (weightField && allKeys.includes(weightField)) {
-    priorityKeys.push(weightField);
-    allKeys = allKeys.filter(k => k !== weightField);
-  }
-  
-  // Combine priority keys first, then others, limit to 6 total columns
-  allKeys = [...priorityKeys, ...allKeys].slice(0, 6);
 
   const handleCopyField = (fieldName: string, value: any) => {
     const textToCopy = typeof value === 'object' ? JSON.stringify(value) : String(value ?? '');
@@ -150,7 +159,7 @@ export function OptimizationResults({ result, constraintField, weightField }: Op
               <table className="w-full text-sm">
                 <thead className="bg-muted/50 text-left">
                   <tr>
-                    {allKeys.map(key => (
+                    {displayKeys.map(key => (
                       <th key={key} className="p-3 font-medium text-muted-foreground uppercase text-xs tracking-wider">{key}</th>
                     ))}
                   </tr>
@@ -167,7 +176,7 @@ export function OptimizationResults({ result, constraintField, weightField }: Op
                         onClick={() => setSelectedRecord(record)}
                         className="hover:bg-muted/30 transition-colors cursor-pointer"
                       >
-                        {allKeys.map(key => (
+                        {displayKeys.map(key => (
                           <td key={key} className="p-3 text-foreground whitespace-nowrap">
                             {typeof data[key] === 'object' ? JSON.stringify(data[key]) : String(data[key] ?? '-')}
                           </td>

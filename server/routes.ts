@@ -89,6 +89,47 @@ export async function registerRoutes(
     }
   });
 
+  // Update Display Fields
+  app.post(api.datasets.updateDisplayFields.path, async (req, res) => {
+    try {
+      const datasetId = Number(req.params.id);
+      const input = api.datasets.updateDisplayFields.input.parse(req.body);
+      
+      const dataset = await storage.getDataset(datasetId);
+      if (!dataset) {
+        return res.status(404).json({ message: "Dataset not found" });
+      }
+
+      const result = await storage.updateDisplayFields(datasetId, input.fieldNames);
+      res.json(result);
+    } catch (err) {
+      if (err instanceof z.ZodError) {
+        return res.status(400).json({
+          message: err.errors[0].message,
+          field: err.errors[0].path.join('.'),
+        });
+      }
+      throw err;
+    }
+  });
+
+  // Get Display Fields
+  app.get(api.datasets.getDisplayFields.path, async (req, res) => {
+    try {
+      const datasetId = Number(req.params.id);
+      
+      const dataset = await storage.getDataset(datasetId);
+      if (!dataset) {
+        return res.status(404).json({ message: "Dataset not found" });
+      }
+
+      const result = await storage.getDisplayFields(datasetId);
+      res.json(result);
+    } catch (err) {
+      throw err;
+    }
+  });
+
   // Run Optimization
   app.post(api.datasets.optimize.path, async (req, res) => {
     try {

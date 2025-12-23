@@ -30,6 +30,15 @@ export const fieldAnalysis = pgTable("field_analysis", {
   extractedAt: timestamp("extracted_at").defaultNow(),
 });
 
+// Display field configuration - which fields to show in results table
+export const displayFields = pgTable("display_fields", {
+  id: serial("id").primaryKey(),
+  datasetId: serial("dataset_id").references(() => datasets.id),
+  fieldName: text("field_name").notNull(),
+  displayOrder: serial("display_order").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 // === SCHEMAS ===
 
 export const insertDatasetSchema = createInsertSchema(datasets).omit({ id: true, createdAt: true });
@@ -40,6 +49,7 @@ export const insertRecordSchema = createInsertSchema(records).omit({ id: true })
 export type Dataset = typeof datasets.$inferSelect;
 export type RecordItem = typeof records.$inferSelect;
 export type FieldAnalysisItem = typeof fieldAnalysis.$inferSelect;
+export type DisplayField = typeof displayFields.$inferSelect;
 export type InsertDataset = z.infer<typeof insertDatasetSchema>;
 
 // Request to upload a dataset (usually multipart, but we define the metadata part here)

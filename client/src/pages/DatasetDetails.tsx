@@ -75,18 +75,23 @@ export default function DatasetDetails() {
   const [result, setResult] = useState<OptimizationResult | null>(null);
   const [fieldAnalysis, setFieldAnalysis] = useState<FieldAnalysisItem[]>([]);
   const [extractingFields, setExtractingFields] = useState(false);
+  const [displayFieldNames, setDisplayFieldNames] = useState<Set<string>>(new Set());
+  const [savingDisplay, setSavingDisplay] = useState(false);
 
   useEffect(() => {
     if (id && !loadingRecords) {
       setLoadingRecords(true);
       Promise.all([
         fetch(api.datasets.getRecords.path.replace(":id", String(id))).then(r => r.json()),
-        fetch(api.datasets.getFieldAnalysis.path.replace(":id", String(id))).then(r => r.json()).catch(() => [])
+        fetch(api.datasets.getFieldAnalysis.path.replace(":id", String(id))).then(r => r.json()).catch(() => []),
+        fetch(api.datasets.getDisplayFields.path.replace(":id", String(id))).then(r => r.json()).catch(() => [])
       ])
-        .then(([recordsData, analysisData]) => {
+        .then(([recordsData, analysisData, displayData]) => {
           setRecords(recordsData);
           setFields(analyzeFields(recordsData));
           setFieldAnalysis(analysisData);
+          const displaySet = new Set((displayData as any[]).map(d => d.fieldName));
+          setDisplayFieldNames(displaySet);
           setLoadingRecords(false);
         })
         .catch(() => setLoadingRecords(false));
@@ -122,6 +127,33 @@ export default function DatasetDetails() {
       toast({ title: "Error", description: err.message, variant: "destructive" });
     } finally {
       setExtractingFields(false);
+    }
+  };
+
+  const handleToggleDisplayField = (fieldName: string) => {
+    const newSet = new Set(displayFieldNames);
+    if (newSet.has(fieldName)) {
+      newSet.delete(fieldName);
+    } else {
+      newSet.add(fieldName);
+    }
+    setDisplayFieldNames(newSet);
+  };
+
+  const handleSaveDisplayFields = async () => {
+    setSavingDisplay(true);
+    try {
+      const res = await fetch(api.datasets.updateDisplayFields.path.replace(":id", String(id)), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ fieldNames: Array.from(displayFieldNames) })
+      });
+      if (!res.ok) throw new Error("Failed to save");
+      toast({ title: "Success", description: "Display fields saved" });
+    } catch (err: any) {
+      toast({ title: "Error", description: err.message, variant: "destructive" });
+    } finally {
+      setSavingDisplay(false);
     }
   };
 
@@ -227,34 +259,53 @@ export default function DatasetDetails() {
             </button>
             
             {fieldAnalysis.length > 0 && (
-              <div className="space-y-3 mb-6 max-h-64 overflow-y-auto">
-                {fieldAnalysis.map(field => (
-                  <div key={field.fieldName} className="border border-border rounded-lg p-3 bg-muted/30">
-                    <p className="font-semibold text-sm mb-1">{field.fieldName}</p>
-                    <p className="text-xs text-muted-foreground mb-2 capitalize">{field.dataType}</p>
-                    {field.dataType === "numeric" && (
-                      <div className="text-xs space-y-1 text-muted-foreground">
-                        <p>Min: {(field.metadata as any).min?.toFixed(2)}</p>
-                        <p>Max: {(field.metadata as any).max?.toFixed(2)}</p>
-                        <p>Avg: {(field.metadata as any).avg?.toFixed(2)}</p>
-                      </div>
-                    )}
-                    {field.dataType === "categorical" && (
-                      <div className="text-xs text-muted-foreground">
-                        <p>{(field.metadata as any).count} unique values</p>
-                        {(field.metadata as any).distinctValues?.slice(0, 5).map((v: string) => (
-                          <span key={v} className="inline-block bg-background px-2 py-0.5 rounded mr-1 mt-1">
-                            {v}
-                          </span>
-                        ))}
-                        {(field.metadata as any).distinctValues?.length > 5 && (
-                          <p className="mt-1">+{(field.metadata as any).distinctValues.length - 5} more</p>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
+              <>
+                <div className="space-y-2 mb-3 max-h-64 overflow-y-auto">
+                  {fieldAnalysis.map(field => (
+                    <button
+                      key={field.fieldName}
+                      onClick={() => handleToggleDisplayField(field.fieldName)}
+                      className={`w-full text-left border border-border rounded-lg p-3 transition-colors ${
+                        displayFieldNames.has(field.fieldName)
+                          ? 'bg-green-500/10 border-green-500/30'
+                          : 'bg-muted/30 hover:bg-muted/50'
+                      }`}
+                    >
+                      <p className="font-semibold text-sm mb-1">{field.fieldName}</p>
+                      <p className="text-xs text-muted-foreground mb-2 capitalize">{field.dataType}</p>
+                      {field.dataType === "numeric" && (
+                        <div className="text-xs space-y-1 text-muted-foreground">
+                          <p>Min: {(field.metadata as any).min?.toFixed(2)}</p>
+                          <p>Max: {(field.metadata as any).max?.toFixed(2)}</p>
+                          <p>Avg: {(field.metadata as any).avg?.toFixed(2)}</p>
+                        </div>
+                      )}
+                      {field.dataType === "categorical" && (
+                        <div className="text-xs text-muted-foreground">
+                          <p>{(field.metadata as any).count} unique values</p>
+                          {(field.metadata as any).distinctValues?.slice(0, 5).map((v: string) => (
+                            <span key={v} className="inline-block bg-background px-2 py-0.5 rounded mr-1 mt-1">
+                              {v}
+                            </span>
+                          ))}
+                          {(field.metadata as any).distinctValues?.length > 5 && (
+                            <p className="mt-1">+{(field.metadata as any).distinctValues.length - 5} more</p>
+                          )}
+                        </div>
+                      )}
+                    </button>
+                  ))}
+                </div>
+                {displayFieldNames.size > 0 && (
+                  <button
+                    onClick={handleSaveDisplayFields}
+                    disabled={savingDisplay}
+                    className="w-full px-3 py-2 text-xs font-medium bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50 transition-colors"
+                  >
+                    {savingDisplay ? "Saving..." : "Save Display Fields"}
+                  </button>
+                )}
+              </>
             )}
 
             <div className="w-full h-px bg-border mb-6" />
@@ -429,7 +480,12 @@ export default function DatasetDetails() {
         {/* Right Column: Results */}
         <div className="lg:col-span-2">
           {result ? (
-            <OptimizationResults result={result} constraintField={compositionField} weightField={weightKey} />
+            <OptimizationResults 
+              result={result} 
+              constraintField={compositionField} 
+              weightField={weightKey}
+              displayFieldNames={Array.from(displayFieldNames)}
+            />
           ) : (
             <div className="h-full min-h-[400px] flex flex-col items-center justify-center border-2 border-dashed border-border rounded-2xl bg-muted/10 text-center p-8">
               <div className="w-16 h-16 bg-muted rounded-full flex items-center justify-center mb-4">
