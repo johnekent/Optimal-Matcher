@@ -506,7 +506,7 @@ export default function DatasetDetails() {
                         >
                           <Minus className="h-2.5 w-2.5" />
                         </button>
-                        <span className="flex-1 truncate text-left" title={value}>{value}</span>
+                        <span className="flex-1 truncate text-center" title={value}>{value}</span>
                         <input
                           type="number"
                           min="0"
