@@ -94,6 +94,17 @@ export const api = {
           totalWeight: number;
           selectedRecords: typeof records.$inferSelect[];
           missingConstraints?: string[];
+        } | {
+          categoryField: string;
+          rankings: {
+            categoryValue: string;
+            totalWeight: number;
+            selectedRecords: typeof records.$inferSelect[];
+            missingConstraints?: string[];
+            rank: number;
+          }[];
+          bestCategory: string;
+          bestScore: number;
         }>(),
         404: errorSchemas.notFound,
         400: errorSchemas.validation,

@@ -29,6 +29,11 @@ The frontend follows a pages-based structure with shared components. Custom hook
 
 The storage layer (`server/storage.ts`) implements a `DatabaseStorage` class that handles all database operations including dataset CRUD, field analysis, and optimization queries.
 
+### Optimization Features
+- **Standard Optimization**: Find optimal records maximizing a numeric goal field, with optional constraints (group balance) and deduplication
+- **Category Comparison**: Compare optimization results across different values of a categorical field (e.g., find which country produces the best team). Returns top 5 ranked categories with expandable lineups.
+- **Constraints**: Support for team balance (require specific counts from each category), dedupe keys (prevent duplicate records), and filters
+
 ### Data Model
 - **datasets**: Core entity storing uploaded datasets with name and description
 - **records**: Individual data records belonging to datasets, stored as JSONB for flexible schema

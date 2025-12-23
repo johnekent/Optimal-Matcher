@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { api, buildUrl, type OptimizationRequest } from "@shared/routes";
-import { type InsertDataset } from "@shared/schema";
+import { api, buildUrl } from "@shared/routes";
+import { type InsertDataset, type OptimizationRequest } from "@shared/schema";
 
 export function useDatasets() {
   return useQuery({

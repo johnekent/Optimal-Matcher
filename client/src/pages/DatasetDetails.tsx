@@ -3,8 +3,9 @@ import { useRoute, Link } from "wouter";
 import { useDataset, useOptimizeDataset } from "@/hooks/use-datasets";
 import { PageHeader } from "@/components/PageHeader";
 import { OptimizationResults } from "@/components/OptimizationResults";
-import { ArrowLeft, Loader2, Sparkles, Plus, Minus, Trash2, Check, Settings2, RefreshCw, Eye, Pencil } from "lucide-react";
-import { OptimizationRequest, OptimizationResult, FieldAnalysisItem } from "@shared/schema";
+import { CategoryLeaderboard } from "@/components/CategoryLeaderboard";
+import { ArrowLeft, Loader2, Sparkles, Plus, Minus, Trash2, Check, Settings2, RefreshCw, Eye, Pencil, BarChart3 } from "lucide-react";
+import { OptimizationRequest, OptimizationResult, FieldAnalysisItem, CategoryOptimizationResult } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
 import { motion, AnimatePresence } from "framer-motion";
 import { api } from "@shared/routes";
@@ -74,6 +75,9 @@ export default function DatasetDetails() {
   const [multiRecordCorrelator, setMultiRecordCorrelator] = useState<string[]>([]);
   const [limit, setLimit] = useState<number>(10);
   const [result, setResult] = useState<OptimizationResult | null>(null);
+  const [categoryResult, setCategoryResult] = useState<CategoryOptimizationResult | null>(null);
+  const [categoryCompareEnabled, setCategoryCompareEnabled] = useState(false);
+  const [categoryCompareField, setCategoryCompareField] = useState("");
   const [fieldAnalysis, setFieldAnalysis] = useState<FieldAnalysisItem[]>([]);
   const [displayFieldNames, setDisplayFieldNames] = useState<Set<string>>(new Set());
   const [isExtracting, setIsExtracting] = useState(false);
@@ -237,6 +241,18 @@ export default function DatasetDetails() {
       return;
     }
 
+    // Validate category comparison configuration
+    if (categoryCompareEnabled) {
+      if (!categoryCompareField) {
+        toast({ title: "Validation Error", description: "Please select a category field to compare", variant: "destructive" });
+        return;
+      }
+      // Warn if category field is the same as composition field
+      if (compositionField && categoryCompareField === compositionField) {
+        toast({ title: "Configuration Warning", description: "Category comparison field is the same as group balance field. Results may be limited.", variant: "default" });
+      }
+    }
+
     // Auto-save display fields before optimizing
     await saveDisplayFields();
 
@@ -261,10 +277,41 @@ export default function DatasetDetails() {
       }
     }
 
+    // Add category comparison if enabled
+    if (categoryCompareEnabled && categoryCompareField) {
+      payload.categoryCompare = {
+        field: categoryCompareField,
+        topN: 5
+      };
+    }
+
     try {
       const res = await optimizeMutation.mutateAsync(payload);
-      setResult(res);
-      toast({ title: "Optimization Complete", description: `Found optimal solution with score ${res.totalWeight}` });
+      
+      // Check if this is a category comparison result by checking for the categoryField property
+      if ('categoryField' in res && 'rankings' in res) {
+        const catResult: CategoryOptimizationResult = {
+          categoryField: res.categoryField,
+          rankings: res.rankings,
+          bestCategory: res.bestCategory,
+          bestScore: res.bestScore
+        };
+        setCategoryResult(catResult);
+        setResult(null);
+        toast({ 
+          title: "Category Comparison Complete", 
+          description: `Best: ${catResult.bestCategory} with score ${catResult.bestScore.toFixed(2)}` 
+        });
+      } else if ('totalWeight' in res) {
+        const optResult: OptimizationResult = {
+          totalWeight: res.totalWeight,
+          selectedRecords: res.selectedRecords,
+          missingConstraints: res.missingConstraints
+        };
+        setResult(optResult);
+        setCategoryResult(null);
+        toast({ title: "Optimization Complete", description: `Found optimal solution with score ${optResult.totalWeight}` });
+      }
     } catch (err: any) {
       toast({ title: "Error", description: err.message, variant: "destructive" });
     }
@@ -486,6 +533,75 @@ export default function DatasetDetails() {
                 ) : (
                   <p className="text-xs text-muted-foreground italic">No numeric fields found</p>
                 )}
+
+                {/* Category Comparison Toggle */}
+                <div className="mt-3 pt-3 border-t border-border/50">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCategoryCompareEnabled(!categoryCompareEnabled);
+                      if (!categoryCompareEnabled) {
+                        setCategoryCompareField("");
+                      }
+                    }}
+                    className={`w-full flex items-center justify-between px-3 py-2 rounded-md border text-xs transition-colors ${
+                      categoryCompareEnabled
+                        ? 'bg-amber-500/10 border-amber-500/30 text-amber-600 dark:text-amber-400'
+                        : 'bg-muted/50 border-border text-muted-foreground hover:bg-muted'
+                    }`}
+                    data-testid="toggle-category-compare"
+                  >
+                    <div className="flex items-center gap-2">
+                      <BarChart3 className="h-4 w-4" />
+                      <span className="font-medium">Compare Categories</span>
+                    </div>
+                    <span className={`text-[10px] px-1.5 py-0.5 rounded ${
+                      categoryCompareEnabled 
+                        ? 'bg-amber-500/20 text-amber-600 dark:text-amber-400' 
+                        : 'bg-muted text-muted-foreground'
+                    }`}>
+                      {categoryCompareEnabled ? 'ON' : 'OFF'}
+                    </span>
+                  </button>
+                  
+                  <AnimatePresence>
+                    {categoryCompareEnabled && (
+                      <motion.div
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: 'auto', opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        className="overflow-hidden"
+                      >
+                        <p className="text-[10px] text-muted-foreground mt-2 mb-1.5">
+                          Find which category value produces the best result
+                        </p>
+                        <div className="grid grid-cols-2 gap-1">
+                          {categoricalFields.map(field => (
+                            <button
+                              key={field.fieldName}
+                              type="button"
+                              onClick={() => setCategoryCompareField(field.fieldName)}
+                              className={`flex items-center justify-center gap-1 px-2 py-1.5 rounded-md border text-xs transition-colors ${
+                                categoryCompareField === field.fieldName
+                                  ? 'bg-amber-500/10 border-amber-500/30 text-amber-600 dark:text-amber-400'
+                                  : 'bg-muted/50 border-border text-muted-foreground hover:bg-muted'
+                              }`}
+                              data-testid={`chip-category-${field.fieldName}`}
+                            >
+                              {categoryCompareField === field.fieldName && <Check className="h-3 w-3 flex-shrink-0" />}
+                              <span className="truncate">{field.fieldName}</span>
+                            </button>
+                          ))}
+                        </div>
+                        {categoryCompareField && (
+                          <p className="text-[10px] text-amber-600 dark:text-amber-400 mt-1.5">
+                            Will show top 5 {categoryCompareField} values ranked by {weightKey || 'score'}
+                          </p>
+                        )}
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
               </div>
 
               <div className="w-full h-px bg-border" />
@@ -703,7 +819,13 @@ export default function DatasetDetails() {
 
         {/* Right Column: Results */}
         <div className="lg:col-span-2">
-          {result ? (
+          {categoryResult ? (
+            <CategoryLeaderboard 
+              result={categoryResult}
+              weightField={weightKey}
+              displayFieldNames={Array.from(displayFieldNames)}
+            />
+          ) : result ? (
             <OptimizationResults 
               result={result} 
               constraintField={compositionField} 

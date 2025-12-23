@@ -74,7 +74,11 @@ export const optimizationRequestSchema = z.object({
     requiredValues: z.array(z.string()).describe("List of values that must be present (e.g., ['C', 'PF', ...])")
   }).optional(),
   multiRecordCorrelator: z.array(z.string()).optional().describe("Fields to use for preventing duplicate records (composite key, e.g., ['name', 'season'])"),
-  limit: z.number().optional()
+  limit: z.number().optional(),
+  categoryCompare: z.object({
+    field: z.string().describe("Categorical field to compare across (e.g., 'country')"),
+    topN: z.number().default(5).describe("Number of top categories to return")
+  }).optional().describe("Run optimization per distinct value of this field and rank results")
 });
 export type OptimizationRequest = z.infer<typeof optimizationRequestSchema>;
 
@@ -82,4 +86,19 @@ export interface OptimizationResult {
   totalWeight: number;
   selectedRecords: RecordItem[];
   missingConstraints?: string[]; // If solution couldn't satisfy all constraints
+}
+
+export interface CategoryCompareResult {
+  categoryValue: string;
+  totalWeight: number;
+  selectedRecords: RecordItem[];
+  missingConstraints?: string[];
+  rank: number;
+}
+
+export interface CategoryOptimizationResult {
+  categoryField: string;
+  rankings: CategoryCompareResult[];
+  bestCategory: string;
+  bestScore: number;
 }

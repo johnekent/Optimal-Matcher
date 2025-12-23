@@ -10,7 +10,9 @@ import {
   type OptimizationRequest,
   type OptimizationResult,
   type FieldAnalysisItem,
-  type DisplayField
+  type DisplayField,
+  type CategoryOptimizationResult,
+  type CategoryCompareResult
 } from "@shared/schema";
 import { eq, inArray } from "drizzle-orm";
 
@@ -32,6 +34,7 @@ export interface IStorage {
   // Optimization operations
   getDatasetRecords(datasetId: number): Promise<RecordItem[]>;
   runOptimization(datasetId: number, request: OptimizationRequest): Promise<OptimizationResult>;
+  runCategoryOptimization(datasetId: number, request: OptimizationRequest): Promise<CategoryOptimizationResult>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -285,6 +288,85 @@ export class DatabaseStorage implements IStorage {
       totalWeight,
       selectedRecords,
       missingConstraints: missingConstraints.length > 0 ? missingConstraints : undefined
+    };
+  }
+
+  async runCategoryOptimization(datasetId: number, request: OptimizationRequest): Promise<CategoryOptimizationResult> {
+    if (!request.categoryCompare) {
+      throw new Error("categoryCompare field is required for category optimization");
+    }
+
+    const { field: categoryField, topN = 5 } = request.categoryCompare;
+    
+    // Get all records to find distinct category values
+    const allRecords = await this.getDatasetRecords(datasetId);
+    
+    // Get distinct values for the category field
+    const distinctValues = new Set<string>();
+    for (const record of allRecords) {
+      const data = record.data as Record<string, any>;
+      const value = data[categoryField];
+      if (value !== null && value !== undefined && value !== "") {
+        distinctValues.add(String(value));
+      }
+    }
+
+    if (distinctValues.size === 0) {
+      throw new Error(`No distinct values found for field "${categoryField}"`);
+    }
+
+    // Run optimization for each distinct category value
+    const categoryResults: CategoryCompareResult[] = [];
+    const distinctValuesArray = Array.from(distinctValues);
+
+    for (const categoryValue of distinctValuesArray) {
+      // Create a modified request that filters by this category value
+      const categoryRequest: OptimizationRequest = {
+        ...request,
+        filters: [
+          ...(request.filters || []),
+          { key: categoryField, value: categoryValue, operator: "eq" as const }
+        ],
+        categoryCompare: undefined // Remove to prevent recursion
+      };
+
+      try {
+        const result = await this.runOptimization(datasetId, categoryRequest);
+        
+        // Only include if we got any records
+        if (result.selectedRecords.length > 0) {
+          categoryResults.push({
+            categoryValue,
+            totalWeight: result.totalWeight,
+            selectedRecords: result.selectedRecords,
+            missingConstraints: result.missingConstraints,
+            rank: 0 // Will be set after sorting
+          });
+        }
+      } catch (error) {
+        // Skip categories that fail optimization (e.g., not enough records)
+        console.warn(`Skipping category "${categoryValue}": ${error}`);
+      }
+    }
+
+    // Sort by total weight descending and assign ranks
+    categoryResults.sort((a, b) => b.totalWeight - a.totalWeight);
+    categoryResults.forEach((result, index) => {
+      result.rank = index + 1;
+    });
+
+    // Take top N
+    const topResults = categoryResults.slice(0, topN);
+
+    if (topResults.length === 0) {
+      throw new Error("No valid results found for any category");
+    }
+
+    return {
+      categoryField,
+      rankings: topResults,
+      bestCategory: topResults[0].categoryValue,
+      bestScore: topResults[0].totalWeight
     };
   }
 }

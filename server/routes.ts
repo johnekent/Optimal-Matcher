@@ -142,14 +142,23 @@ export async function registerRoutes(
         return res.status(404).json({ message: "Dataset not found" });
       }
 
-      const result = await storage.runOptimization(datasetId, input);
-      res.json(result);
+      // Check if this is a category comparison request
+      if (input.categoryCompare) {
+        const result = await storage.runCategoryOptimization(datasetId, input);
+        res.json(result);
+      } else {
+        const result = await storage.runOptimization(datasetId, input);
+        res.json(result);
+      }
     } catch (err) {
       if (err instanceof z.ZodError) {
         return res.status(400).json({
           message: err.errors[0].message,
           field: err.errors[0].path.join('.'),
         });
+      }
+      if (err instanceof Error) {
+        return res.status(400).json({ message: err.message });
       }
       throw err;
     }
