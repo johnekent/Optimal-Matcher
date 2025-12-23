@@ -3,7 +3,7 @@ import { useRoute, Link } from "wouter";
 import { useDataset, useOptimizeDataset } from "@/hooks/use-datasets";
 import { PageHeader } from "@/components/PageHeader";
 import { OptimizationResults } from "@/components/OptimizationResults";
-import { ArrowLeft, Loader2, Sparkles, Plus, Trash2, Info, BarChart3 } from "lucide-react";
+import { ArrowLeft, Loader2, Sparkles, Plus, Minus, Trash2, Info, BarChart3 } from "lucide-react";
 import { OptimizationRequest, OptimizationResult, FieldAnalysisItem } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
 import { motion, AnimatePresence } from "framer-motion";
@@ -485,17 +485,35 @@ export default function DatasetDetails() {
                   </div>
                   
                   {compositionField && Object.keys(compositionBounds).length > 0 && (
-                    <div className="space-y-2 max-h-48 overflow-y-auto border border-border rounded-lg p-3 bg-muted/20">
+                    <div className="space-y-1 max-h-48 overflow-y-auto border border-border rounded-lg p-2 bg-muted/20">
                       {Object.entries(compositionBounds).map(([value, count]) => (
                         <div key={value} className="flex items-center gap-2">
-                          <label className="text-sm font-medium flex-1">{value}</label>
-                          <input 
-                            type="number"
-                            min="0"
-                            value={count}
-                            onChange={e => handleCompositionBoundChange(value, parseInt(e.target.value) || 0)}
-                            className="w-16 px-2 py-1 text-sm rounded bg-background border border-border focus:ring-2 focus:ring-primary/20 focus:outline-none"
-                          />
+                          <span className="text-sm flex-1 truncate">{value}</span>
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => handleCompositionBoundChange(value, count - 1)}
+                              className="w-6 h-6 flex items-center justify-center rounded bg-muted hover:bg-muted/80 text-muted-foreground"
+                              data-testid={`button-minus-${value}`}
+                            >
+                              <Minus className="h-3 w-3" />
+                            </button>
+                            <input 
+                              type="number"
+                              min="0"
+                              value={count}
+                              onChange={e => handleCompositionBoundChange(value, parseInt(e.target.value) || 0)}
+                              className="w-10 px-1 py-0.5 text-sm text-center rounded bg-background border border-border focus:ring-2 focus:ring-primary/20 focus:outline-none"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => handleCompositionBoundChange(value, count + 1)}
+                              className="w-6 h-6 flex items-center justify-center rounded bg-muted hover:bg-muted/80 text-muted-foreground"
+                              data-testid={`button-plus-${value}`}
+                            >
+                              <Plus className="h-3 w-3" />
+                            </button>
+                          </div>
                         </div>
                       ))}
                     </div>
