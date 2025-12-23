@@ -289,9 +289,9 @@ export default function DatasetDetails() {
             >
               <h2 className="text-lg font-semibold flex items-center gap-2">
                 <BarChart3 className="h-5 w-5 text-primary" />
-                Field Analysis
+                Data
                 {fieldAnalysis.length > 0 && (
-                  <span className="text-xs font-normal text-muted-foreground">({fieldAnalysis.length})</span>
+                  <span className="text-xs font-normal text-muted-foreground">({fieldAnalysis.length} fields)</span>
                 )}
               </h2>
               {fieldAnalysis.length > 0 && (
