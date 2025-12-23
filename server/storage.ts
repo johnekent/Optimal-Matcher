@@ -148,13 +148,14 @@ export class DatabaseStorage implements IStorage {
     if (request.constraints) {
       const { key, requiredValues } = request.constraints;
       const weightKey = request.weightKey;
+      const usedRecordIds = new Set<number>();
 
-      // For each required value (e.g., Position="C"), find the record with max weight
+      // For each required value (e.g., Position="C"), find the best UNUSED record with max weight
       for (const reqValue of requiredValues) {
         const candidates = allRecords.filter(r => {
           const data = r.data as Record<string, any>;
-          // Loose comparison for robustness
-          return String(data[key]) === reqValue;
+          // Must match the constraint value AND not already be selected
+          return String(data[key]) === reqValue && !usedRecordIds.has(r.id);
         });
 
         if (candidates.length === 0) {
@@ -162,7 +163,7 @@ export class DatabaseStorage implements IStorage {
           continue;
         }
 
-        // Find max weight among candidates
+        // Find max weight among available candidates
         // Assuming weight is numeric
         candidates.sort((a, b) => {
           const weightA = Number((a.data as Record<string, any>)[weightKey]) || 0;
@@ -170,13 +171,10 @@ export class DatabaseStorage implements IStorage {
           return weightB - weightA; // Descending
         });
 
-        // Pick the best one
-        // Note: This greedy approach works for "one of each independent category".
-        // It does NOT handle "pick 5 players under salary cap" (Knapsack) 
-        // or "one player can fill multiple slots but only once". 
-        // For the user's specific "one of each position" request, greedy is optimal 
-        // assuming 1 player = 1 position.
-        selectedRecords.push(candidates[0]);
+        // Pick the best one and mark it as used
+        const selected = candidates[0];
+        selectedRecords.push(selected);
+        usedRecordIds.add(selected.id);
       }
     } else {
       // No structural constraints? Just pick top N?
