@@ -72,7 +72,7 @@ export default function DatasetDetails() {
   const [compositionField, setCompositionField] = useState("");
   const [compositionBounds, setCompositionBounds] = useState<Record<string, number>>({});
   const [multiRecordCorrelator, setMultiRecordCorrelator] = useState<string[]>([]);
-  const [limit, setLimit] = useState<number | undefined>(undefined);
+  const [limit, setLimit] = useState<number>(10);
   const [result, setResult] = useState<OptimizationResult | null>(null);
   const [fieldAnalysis, setFieldAnalysis] = useState<FieldAnalysisItem[]>([]);
   const [extractingFields, setExtractingFields] = useState(false);
@@ -384,100 +384,45 @@ export default function DatasetDetails() {
 
             <h2 className="text-lg font-semibold mb-6 flex items-center gap-2">
               <Sparkles className="h-5 w-5 text-primary" />
-              Optimization Config
+              Build Your Selection
             </h2>
             
-            <form onSubmit={handleOptimize} className="space-y-6">
-              {/* Objective Function */}
+            <form onSubmit={handleOptimize} className="space-y-5">
+              {/* Step 1: Goal */}
               <div>
-                <label className="block text-xs font-semibold uppercase text-muted-foreground mb-2">Objective</label>
-                <div className="flex gap-2">
-                  <div className="flex-1">
-                    <select 
-                      value={weightKey}
-                      onChange={e => setWeightKey(e.target.value)}
-                      className="w-full px-2 py-1.5 text-sm rounded-lg bg-background border border-border focus:ring-2 focus:ring-primary/20 focus:outline-none"
-                    >
-                      <option value="">Maximize...</option>
-                      {fields.filter(f => f.isNumeric).map(f => (
-                        <option key={f.name} value={f.name}>{f.name}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="w-20">
-                     <input 
-                       type="number"
-                       value={limit || ''}
-                       onChange={e => setLimit(parseInt(e.target.value) || undefined)}
-                       placeholder="Limit"
-                       className="w-full px-2 py-1.5 text-sm rounded-lg bg-background border border-border focus:ring-2 focus:ring-primary/20 focus:outline-none"
-                     />
-                  </div>
+                <div className="flex items-center gap-2 mb-1">
+                  <span className="text-xs font-bold text-primary">1</span>
+                  <label className="text-sm font-semibold">Goal</label>
                 </div>
+                <p className="text-xs text-muted-foreground mb-2">Which value should we maximize?</p>
+                <select 
+                  value={weightKey}
+                  onChange={e => setWeightKey(e.target.value)}
+                  className="w-full px-2 py-1.5 text-sm rounded-lg bg-background border border-border focus:ring-2 focus:ring-primary/20 focus:outline-none"
+                >
+                  <option value="">Select field to maximize...</option>
+                  {fields.filter(f => f.isNumeric).map(f => (
+                    <option key={f.name} value={f.name}>{f.name}</option>
+                  ))}
+                </select>
               </div>
 
               <div className="w-full h-px bg-border" />
 
-              {/* Multi Record Correlator */}
+              {/* Step 2: Team Balance */}
               <div>
-                <div className="flex items-start gap-2 mb-2">
-                  <label className="block text-xs font-semibold uppercase text-muted-foreground">Deduplication</label>
-                  <div className="group relative">
-                    <Info className="h-4 w-4 text-muted-foreground cursor-help" />
-                    <div className="hidden group-hover:block absolute left-0 bottom-full mb-2 bg-muted border border-border rounded p-2 text-xs text-muted-foreground w-48 z-10">
-                      Select one or more fields to create a composite key for deduplication. Only one record per unique combination will be included.
-                    </div>
-                  </div>
+                <div className="flex items-center gap-2 mb-1">
+                  <span className="text-xs font-bold text-primary">2</span>
+                  <label className="text-sm font-semibold">Team Balance</label>
+                  <span className="text-xs text-muted-foreground">(optional)</span>
                 </div>
-                <div className="space-y-2 max-h-48 overflow-y-auto border border-border rounded-lg p-3 bg-muted/20">
-                  {fields.length === 0 ? (
-                    <p className="text-xs text-muted-foreground">No fields available</p>
-                  ) : (
-                    fields.map(field => (
-                      <label key={field.name} className="flex items-center gap-2 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={multiRecordCorrelator.includes(field.name)}
-                          onChange={e => {
-                            if (e.target.checked) {
-                              setMultiRecordCorrelator([...multiRecordCorrelator, field.name]);
-                            } else {
-                              setMultiRecordCorrelator(multiRecordCorrelator.filter(f => f !== field.name));
-                            }
-                          }}
-                          className="rounded"
-                        />
-                        <span className="text-sm">{field.name}</span>
-                      </label>
-                    ))
-                  )}
-                </div>
-                {multiRecordCorrelator.length > 0 && (
-                  <p className="text-xs text-muted-foreground mt-2">
-                    Using composite key: {multiRecordCorrelator.join(" + ")}
-                  </p>
-                )}
-              </div>
-
-              <div className="w-full h-px bg-border" />
-
-              {/* Composition Bounds */}
-              <div>
-                <div className="flex items-start gap-2 mb-2">
-                  <label className="block text-xs font-semibold uppercase text-muted-foreground">Composition Bounds</label>
-                  <div className="group relative">
-                    <Info className="h-4 w-4 text-muted-foreground cursor-help" />
-                    <div className="hidden group-hover:block absolute left-0 bottom-full mb-2 bg-muted border border-border rounded p-2 text-xs text-muted-foreground w-48 z-10">
-                      Select a categorical field and specify how many records of each value to include in the optimized set.
-                    </div>
-                  </div>
-                </div>
+                <p className="text-xs text-muted-foreground mb-2">How many from each group?</p>
                 <select 
                   value={compositionField}
                   onChange={e => handleCompositionFieldChange(e.target.value)}
                   className="w-full px-2 py-1.5 text-sm rounded-lg bg-background border border-border focus:ring-2 focus:ring-primary/20 focus:outline-none mb-2"
                 >
-                  <option value="">Select constraint field...</option>
+                  <option value="">Select grouping field...</option>
                   {fieldAnalysis.filter(f => f.dataType === "categorical").map(f => (
                     <option key={f.fieldName} value={f.fieldName}>
                       {f.fieldName} ({(f.metadata as any).count} values)
@@ -528,14 +473,59 @@ export default function DatasetDetails() {
 
               <div className="w-full h-px bg-border" />
 
-              {/* Filters */}
+              {/* Step 3: Avoid Duplicates */}
               <div>
-                <div className="flex items-center justify-between mb-2">
-                  <label className="block text-xs font-semibold uppercase text-muted-foreground">Pre-Filters</label>
+                <div className="flex items-center gap-2 mb-1">
+                  <span className="text-xs font-bold text-primary">3</span>
+                  <label className="text-sm font-semibold">Avoid Duplicates</label>
+                  <span className="text-xs text-muted-foreground">(optional)</span>
+                </div>
+                <p className="text-xs text-muted-foreground mb-2">Select fields that together identify a unique record</p>
+                <div className="grid grid-cols-2 gap-1 max-h-24 overflow-y-auto border border-border rounded-lg p-2 bg-muted/20">
+                  {fields.length === 0 ? (
+                    <p className="text-xs text-muted-foreground col-span-2">No fields available</p>
+                  ) : (
+                    fields.map((field: { name: string }) => (
+                      <label key={field.name} className="flex items-center gap-1.5 cursor-pointer text-xs">
+                        <input
+                          type="checkbox"
+                          checked={multiRecordCorrelator.includes(field.name)}
+                          onChange={e => {
+                            if (e.target.checked) {
+                              setMultiRecordCorrelator([...multiRecordCorrelator, field.name]);
+                            } else {
+                              setMultiRecordCorrelator(multiRecordCorrelator.filter((f: string) => f !== field.name));
+                            }
+                          }}
+                          className="rounded w-3 h-3"
+                        />
+                        <span className="truncate">{field.name}</span>
+                      </label>
+                    ))
+                  )}
+                </div>
+                {multiRecordCorrelator.length > 0 && (
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Key: {multiRecordCorrelator.join(" + ")}
+                  </p>
+                )}
+              </div>
+
+              <div className="w-full h-px bg-border" />
+
+              {/* Step 4: Filter Records */}
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold text-primary">4</span>
+                    <label className="text-sm font-semibold">Filter Records</label>
+                    <span className="text-xs text-muted-foreground">(optional)</span>
+                  </div>
                   <button type="button" onClick={addFilter} className="text-xs text-primary font-medium hover:underline flex items-center">
                     <Plus className="h-3 w-3 mr-1" /> Add
                   </button>
                 </div>
+                <p className="text-xs text-muted-foreground mb-2">Only include records matching these conditions</p>
                 <div className="space-y-2">
                   <AnimatePresence>
                     {filters.map((filter, idx) => (
@@ -544,18 +534,18 @@ export default function DatasetDetails() {
                         animate={{ opacity: 1, height: 'auto' }}
                         exit={{ opacity: 0, height: 0 }}
                         key={idx} 
-                        className="flex gap-2"
+                        className="flex gap-1"
                       >
                         <input 
-                          placeholder="Key"
+                          placeholder="Field"
                           value={filter.key}
                           onChange={e => updateFilter(idx, 'key', e.target.value)}
-                          className="w-1/3 px-2 py-1.5 text-sm rounded bg-background border border-border"
+                          className="flex-1 px-2 py-1 text-xs rounded bg-background border border-border"
                         />
                         <select
                            value={filter.operator}
                            onChange={e => updateFilter(idx, 'operator', e.target.value)}
-                           className="w-1/4 px-1 py-1.5 text-sm rounded bg-background border border-border"
+                           className="w-12 px-1 py-1 text-xs rounded bg-background border border-border"
                         >
                           <option value="eq">=</option>
                           <option value="neq">!=</option>
@@ -563,20 +553,39 @@ export default function DatasetDetails() {
                           <option value="lt">&lt;</option>
                         </select>
                         <input 
-                          placeholder="Val"
+                          placeholder="Value"
                           value={filter.value}
                           onChange={e => updateFilter(idx, 'value', e.target.value)}
-                          className="w-1/3 px-2 py-1.5 text-sm rounded bg-background border border-border"
+                          className="flex-1 px-2 py-1 text-xs rounded bg-background border border-border"
                         />
                         <button type="button" onClick={() => removeFilter(idx)} className="text-muted-foreground hover:text-destructive">
-                          <Trash2 className="h-4 w-4" />
+                          <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       </motion.div>
                     ))}
                   </AnimatePresence>
                   {filters.length === 0 && (
-                    <p className="text-sm text-muted-foreground italic">No filters added.</p>
+                    <p className="text-xs text-muted-foreground italic">No filters - all records will be considered.</p>
                   )}
+                </div>
+              </div>
+
+              <div className="w-full h-px bg-border" />
+
+              {/* Step 5: Settings */}
+              <div>
+                <div className="flex items-center gap-2 mb-1">
+                  <span className="text-xs font-bold text-muted-foreground">5</span>
+                  <label className="text-sm font-semibold text-muted-foreground">Settings</label>
+                </div>
+                <div className="flex items-center gap-3">
+                  <label className="text-xs text-muted-foreground">Max results:</label>
+                  <input 
+                    type="number"
+                    value={limit}
+                    onChange={e => setLimit(parseInt(e.target.value) || 10)}
+                    className="w-16 px-2 py-1 text-xs rounded bg-background border border-border focus:ring-2 focus:ring-primary/20 focus:outline-none"
+                  />
                 </div>
               </div>
 
