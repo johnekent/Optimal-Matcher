@@ -3,7 +3,7 @@ import { useRoute, Link } from "wouter";
 import { useDataset, useOptimizeDataset } from "@/hooks/use-datasets";
 import { PageHeader } from "@/components/PageHeader";
 import { OptimizationResults } from "@/components/OptimizationResults";
-import { ArrowLeft, Loader2, Sparkles, Plus, Minus, Trash2, Info, BarChart3 } from "lucide-react";
+import { ArrowLeft, Loader2, Sparkles, Plus, Minus, Trash2, Info, BarChart3, ChevronDown, ChevronUp } from "lucide-react";
 import { OptimizationRequest, OptimizationResult, FieldAnalysisItem } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
 import { motion, AnimatePresence } from "framer-motion";
@@ -79,6 +79,7 @@ export default function DatasetDetails() {
   const [displayFieldNames, setDisplayFieldNames] = useState<Set<string>>(new Set());
   const [savingDisplay, setSavingDisplay] = useState(false);
   const [fieldWarnings, setFieldWarnings] = useState<string[]>([]);
+  const [fieldAnalysisCollapsed, setFieldAnalysisCollapsed] = useState(false);
 
   useEffect(() => {
     if (id && !loadingRecords) {
@@ -281,87 +282,102 @@ export default function DatasetDetails() {
         {/* Left Column: Config Form */}
         <div className="lg:col-span-1 space-y-6">
           <div className="bg-card border border-border rounded-xl p-6 shadow-sm sticky top-6">
-            <div className="flex items-center justify-between mb-6">
+            <button
+              type="button"
+              onClick={() => fieldAnalysis.length > 0 && setFieldAnalysisCollapsed(!fieldAnalysisCollapsed)}
+              className="flex items-center justify-between w-full mb-3"
+            >
               <h2 className="text-lg font-semibold flex items-center gap-2">
                 <BarChart3 className="h-5 w-5 text-primary" />
                 Field Analysis
+                {fieldAnalysis.length > 0 && (
+                  <span className="text-xs font-normal text-muted-foreground">({fieldAnalysis.length})</span>
+                )}
               </h2>
-            </div>
-            <button
-              onClick={handleExtractFields}
-              disabled={extractingFields}
-              className="w-full px-4 py-2 text-sm font-medium bg-muted text-muted-foreground rounded-lg hover:bg-muted/80 disabled:opacity-50 disabled:cursor-not-allowed transition-colors mb-4 flex items-center justify-center gap-2"
-            >
-              {extractingFields ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Extracting...
-                </>
-              ) : (
-                <>
-                  <BarChart3 className="h-4 w-4" />
-                  Extract Fields
-                </>
+              {fieldAnalysis.length > 0 && (
+                fieldAnalysisCollapsed ? <ChevronDown className="h-4 w-4 text-muted-foreground" /> : <ChevronUp className="h-4 w-4 text-muted-foreground" />
               )}
             </button>
             
-            {fieldWarnings.length > 0 && (
-              <div className="mb-4 p-3 bg-amber-500/10 border border-amber-500/30 rounded-lg">
-                <p className="text-xs font-semibold text-amber-700 dark:text-amber-300 mb-1">Field Extraction Warnings:</p>
-                {fieldWarnings.map((warning, idx) => (
-                  <p key={idx} className="text-xs text-amber-600 dark:text-amber-200">{warning}</p>
-                ))}
-              </div>
-            )}
-            
-            {fieldAnalysis.length > 0 && (
+            {!fieldAnalysisCollapsed && (
               <>
-                <div className="space-y-1 mb-3 max-h-64 overflow-y-auto">
-                  {fieldAnalysis.map(field => (
-                    <button
-                      key={field.fieldName}
-                      onClick={() => handleToggleDisplayField(field.fieldName)}
-                      className={`w-full text-left border border-border rounded-md px-2 py-1.5 transition-colors ${
-                        displayFieldNames.has(field.fieldName)
-                          ? 'bg-green-500/10 border-green-500/30'
-                          : 'bg-muted/30 hover:bg-muted/50'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2">
-                        <span className="font-medium text-sm truncate">{field.fieldName}</span>
-                        <span className={`text-[10px] px-1.5 py-0.5 rounded uppercase font-medium ${
-                          field.dataType === "numeric" 
-                            ? "bg-blue-500/20 text-blue-600 dark:text-blue-400" 
-                            : "bg-purple-500/20 text-purple-600 dark:text-purple-400"
-                        }`}>
-                          {field.dataType}
-                        </span>
-                      </div>
-                      <div className="text-xs text-muted-foreground mt-0.5 truncate">
-                        {field.dataType === "numeric" && (field.metadata as any).min != null && (
-                          <span>
-                            {(field.metadata as any).min.toFixed(1)} — {(field.metadata as any).max.toFixed(1)} (avg: {(field.metadata as any).avg.toFixed(1)})
-                          </span>
-                        )}
-                        {field.dataType === "categorical" && (field.metadata as any).distinctValues?.length > 0 && (
-                          <span>
-                            {(field.metadata as any).distinctValues.slice(0, 3).join(", ")}
-                            {(field.metadata as any).distinctValues.length > 3 && ` +${(field.metadata as any).distinctValues.length - 3} more`}
-                          </span>
-                        )}
-                      </div>
-                    </button>
-                  ))}
-                </div>
-                {displayFieldNames.size > 0 && (
-                  <button
-                    onClick={handleSaveDisplayFields}
-                    disabled={savingDisplay}
-                    className="w-full px-3 py-2 text-xs font-medium bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50 transition-colors"
-                    data-testid="button-save-display-fields"
-                  >
-                    {savingDisplay ? "Saving..." : "Save Display Fields"} ({displayFieldNames.size})
-                  </button>
+                <button
+                  onClick={handleExtractFields}
+                  disabled={extractingFields}
+                  className="w-full px-4 py-2 text-sm font-medium bg-muted text-muted-foreground rounded-lg hover:bg-muted/80 disabled:opacity-50 disabled:cursor-not-allowed transition-colors mb-3 flex items-center justify-center gap-2"
+                >
+                  {extractingFields ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Extracting...
+                    </>
+                  ) : (
+                    <>
+                      <BarChart3 className="h-4 w-4" />
+                      Extract Fields
+                    </>
+                  )}
+                </button>
+                
+                {fieldWarnings.length > 0 && (
+                  <div className="mb-3 p-2 bg-amber-500/10 border border-amber-500/30 rounded-lg">
+                    <p className="text-xs font-semibold text-amber-700 dark:text-amber-300 mb-1">Warnings:</p>
+                    {fieldWarnings.map((warning, idx) => (
+                      <p key={idx} className="text-xs text-amber-600 dark:text-amber-200">{warning}</p>
+                    ))}
+                  </div>
+                )}
+                
+                {fieldAnalysis.length > 0 && (
+                  <>
+                    <div className="space-y-1 mb-2 max-h-48 overflow-y-auto">
+                      {fieldAnalysis.map(field => (
+                        <button
+                          key={field.fieldName}
+                          onClick={() => handleToggleDisplayField(field.fieldName)}
+                          className={`w-full text-left border border-border rounded-md px-2 py-1 transition-colors ${
+                            displayFieldNames.has(field.fieldName)
+                              ? 'bg-green-500/10 border-green-500/30'
+                              : 'bg-muted/30 hover:bg-muted/50'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2">
+                            <span className="font-medium text-sm truncate">{field.fieldName}</span>
+                            <span className={`text-[10px] px-1.5 py-0.5 rounded uppercase font-medium ${
+                              field.dataType === "numeric" 
+                                ? "bg-blue-500/20 text-blue-600 dark:text-blue-400" 
+                                : "bg-purple-500/20 text-purple-600 dark:text-purple-400"
+                            }`}>
+                              {field.dataType}
+                            </span>
+                          </div>
+                          <div className="text-xs text-muted-foreground mt-0.5 truncate">
+                            {field.dataType === "numeric" && (field.metadata as any).min != null && (
+                              <span>
+                                {(field.metadata as any).min.toFixed(1)} — {(field.metadata as any).max.toFixed(1)} (avg: {(field.metadata as any).avg.toFixed(1)})
+                              </span>
+                            )}
+                            {field.dataType === "categorical" && (field.metadata as any).distinctValues?.length > 0 && (
+                              <span>
+                                {(field.metadata as any).distinctValues.slice(0, 3).join(", ")}
+                                {(field.metadata as any).distinctValues.length > 3 && ` +${(field.metadata as any).distinctValues.length - 3} more`}
+                              </span>
+                            )}
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                    {displayFieldNames.size > 0 && (
+                      <button
+                        onClick={handleSaveDisplayFields}
+                        disabled={savingDisplay}
+                        className="w-full px-3 py-1.5 text-xs font-medium bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50 transition-colors"
+                        data-testid="button-save-display-fields"
+                      >
+                        {savingDisplay ? "Saving..." : "Save Display Fields"} ({displayFieldNames.size})
+                      </button>
+                    )}
+                  </>
                 )}
               </>
             )}
@@ -377,35 +393,26 @@ export default function DatasetDetails() {
               {/* Objective Function */}
               <div>
                 <label className="block text-xs font-semibold uppercase text-muted-foreground mb-2">Objective</label>
-                <div className="space-y-3">
-                  <div>
-                    <label className="block text-sm mb-1">Maximize Field</label>
+                <div className="flex gap-2">
+                  <div className="flex-1">
                     <select 
                       value={weightKey}
                       onChange={e => setWeightKey(e.target.value)}
-                      className="w-full px-3 py-2 rounded-lg bg-background border border-border focus:ring-2 focus:ring-primary/20 focus:outline-none"
+                      className="w-full px-2 py-1.5 text-sm rounded-lg bg-background border border-border focus:ring-2 focus:ring-primary/20 focus:outline-none"
                     >
-                      <option value="">Select a field...</option>
+                      <option value="">Maximize...</option>
                       {fields.filter(f => f.isNumeric).map(f => (
-                        <option key={f.name} value={f.name}>
-                          {f.name} {f.type === "number" ? "📊" : ""}
-                        </option>
+                        <option key={f.name} value={f.name}>{f.name}</option>
                       ))}
                     </select>
-                    {weightKey && fields.find(f => f.name === weightKey) && (
-                      <p className="text-xs text-muted-foreground mt-1">
-                        Sample: {fields.find(f => f.name === weightKey)?.sampleValue}
-                      </p>
-                    )}
                   </div>
-                  <div>
-                     <label className="block text-sm mb-1">Limit (Optional)</label>
+                  <div className="w-20">
                      <input 
                        type="number"
                        value={limit || ''}
                        onChange={e => setLimit(parseInt(e.target.value) || undefined)}
-                       placeholder="Max records"
-                       className="w-full px-3 py-2 rounded-lg bg-background border border-border focus:ring-2 focus:ring-primary/20 focus:outline-none"
+                       placeholder="Limit"
+                       className="w-full px-2 py-1.5 text-sm rounded-lg bg-background border border-border focus:ring-2 focus:ring-primary/20 focus:outline-none"
                      />
                   </div>
                 </div>
@@ -467,58 +474,58 @@ export default function DatasetDetails() {
                     </div>
                   </div>
                 </div>
-                <div className="space-y-3">
-                  <div>
-                    <label className="block text-sm mb-1">Constraint Field (Category)</label>
-                    <select 
-                      value={compositionField}
-                      onChange={e => handleCompositionFieldChange(e.target.value)}
-                      className="w-full px-3 py-2 rounded-lg bg-background border border-border focus:ring-2 focus:ring-primary/20 focus:outline-none"
-                    >
-                      <option value="">Optional - skip to disable</option>
-                      {fieldAnalysis.filter(f => f.dataType === "categorical").map(f => (
-                        <option key={f.fieldName} value={f.fieldName}>
-                          {f.fieldName} ({(f.metadata as any).count} values)
-                        </option>
-                      ))}
-                    </select>
+                <select 
+                  value={compositionField}
+                  onChange={e => handleCompositionFieldChange(e.target.value)}
+                  className="w-full px-2 py-1.5 text-sm rounded-lg bg-background border border-border focus:ring-2 focus:ring-primary/20 focus:outline-none mb-2"
+                >
+                  <option value="">Select constraint field...</option>
+                  {fieldAnalysis.filter(f => f.dataType === "categorical").map(f => (
+                    <option key={f.fieldName} value={f.fieldName}>
+                      {f.fieldName} ({(f.metadata as any).count} values)
+                    </option>
+                  ))}
+                </select>
+                
+                {compositionField && Object.keys(compositionBounds).length > 0 && (
+                  <div className="flex flex-wrap gap-1 max-h-32 overflow-y-auto p-1">
+                    {Object.entries(compositionBounds).map(([value, count]) => (
+                      <div 
+                        key={value} 
+                        className={`inline-flex items-center gap-0.5 rounded-full border text-xs ${
+                          count > 0 
+                            ? 'bg-primary/10 border-primary/30 text-primary' 
+                            : 'bg-muted/50 border-border text-muted-foreground'
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => handleCompositionBoundChange(value, count - 1)}
+                          className="w-5 h-5 flex items-center justify-center rounded-full hover:bg-background/50"
+                          data-testid={`button-minus-${value}`}
+                        >
+                          <Minus className="h-2.5 w-2.5" />
+                        </button>
+                        <span className="px-1 truncate max-w-[80px]" title={value}>{value}</span>
+                        <input
+                          type="number"
+                          min="0"
+                          value={count}
+                          onChange={e => handleCompositionBoundChange(value, parseInt(e.target.value) || 0)}
+                          className="w-6 text-center text-xs font-semibold bg-transparent border-none focus:outline-none focus:ring-0 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleCompositionBoundChange(value, count + 1)}
+                          className="w-5 h-5 flex items-center justify-center rounded-full hover:bg-background/50"
+                          data-testid={`button-plus-${value}`}
+                        >
+                          <Plus className="h-2.5 w-2.5" />
+                        </button>
+                      </div>
+                    ))}
                   </div>
-                  
-                  {compositionField && Object.keys(compositionBounds).length > 0 && (
-                    <div className="space-y-1 max-h-48 overflow-y-auto border border-border rounded-lg p-2 bg-muted/20">
-                      {Object.entries(compositionBounds).map(([value, count]) => (
-                        <div key={value} className="flex items-center gap-2">
-                          <span className="text-sm flex-1 truncate">{value}</span>
-                          <div className="flex items-center gap-1">
-                            <button
-                              type="button"
-                              onClick={() => handleCompositionBoundChange(value, count - 1)}
-                              className="w-6 h-6 flex items-center justify-center rounded bg-muted hover:bg-muted/80 text-muted-foreground"
-                              data-testid={`button-minus-${value}`}
-                            >
-                              <Minus className="h-3 w-3" />
-                            </button>
-                            <input 
-                              type="number"
-                              min="0"
-                              value={count}
-                              onChange={e => handleCompositionBoundChange(value, parseInt(e.target.value) || 0)}
-                              className="w-10 px-1 py-0.5 text-sm text-center rounded bg-background border border-border focus:ring-2 focus:ring-primary/20 focus:outline-none"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => handleCompositionBoundChange(value, count + 1)}
-                              className="w-6 h-6 flex items-center justify-center rounded bg-muted hover:bg-muted/80 text-muted-foreground"
-                              data-testid={`button-plus-${value}`}
-                            >
-                              <Plus className="h-3 w-3" />
-                            </button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
+                )}
               </div>
 
               <div className="w-full h-px bg-border" />
