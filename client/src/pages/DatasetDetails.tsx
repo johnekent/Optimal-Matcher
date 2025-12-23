@@ -258,20 +258,20 @@ export default function DatasetDetails() {
                 </div>
                 <p className="text-xs text-muted-foreground mb-2">Which value should we maximize?</p>
                 {numericFields.length > 0 ? (
-                  <div className="flex flex-wrap gap-1">
+                  <div className="grid grid-cols-2 gap-1">
                     {numericFields.map(field => (
                       <button
                         key={field.fieldName}
                         type="button"
                         onClick={() => setWeightKey(field.fieldName)}
-                        className={`flex items-center gap-1 px-2 py-1 rounded-md border text-xs transition-colors ${
+                        className={`flex items-center justify-center gap-1 px-2 py-1.5 rounded-md border text-xs transition-colors ${
                           weightKey === field.fieldName
                             ? 'bg-primary/10 border-primary/30 text-primary'
                             : 'bg-muted/50 border-border text-muted-foreground hover:bg-muted'
                         }`}
                         data-testid={`chip-goal-${field.fieldName}`}
                       >
-                        {weightKey === field.fieldName && <Check className="h-3 w-3" />}
+                        {weightKey === field.fieldName && <Check className="h-3 w-3 flex-shrink-0" />}
                         <span className="truncate">{field.fieldName}</span>
                       </button>
                     ))}
@@ -360,11 +360,11 @@ export default function DatasetDetails() {
                 {/* Avoid Duplicates */}
                 <div className="pt-2 border-t border-border/50">
                   <p className="text-xs text-muted-foreground mb-2">Dedupe key: unique record identifier</p>
-                  <div className="flex flex-wrap gap-1">
-                    {fields.length === 0 ? (
-                      <p className="text-xs text-muted-foreground italic">No fields available</p>
-                    ) : (
-                      fields.map((field: { name: string }) => (
+                  {fields.length === 0 ? (
+                    <p className="text-xs text-muted-foreground italic">No fields available</p>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-1">
+                      {fields.map((field: { name: string }) => (
                         <button
                           key={field.name}
                           type="button"
@@ -375,19 +375,19 @@ export default function DatasetDetails() {
                               setMultiRecordCorrelator([...multiRecordCorrelator, field.name]);
                             }
                           }}
-                          className={`flex items-center gap-1 px-2 py-1 rounded-md border text-xs transition-colors ${
+                          className={`flex items-center justify-center gap-1 px-2 py-1.5 rounded-md border text-xs transition-colors ${
                             multiRecordCorrelator.includes(field.name)
                               ? 'bg-primary/10 border-primary/30 text-primary'
                               : 'bg-muted/50 border-border text-muted-foreground hover:bg-muted'
                           }`}
                           data-testid={`chip-dedupe-${field.name}`}
                         >
-                          {multiRecordCorrelator.includes(field.name) && <Check className="h-3 w-3" />}
+                          {multiRecordCorrelator.includes(field.name) && <Check className="h-3 w-3 flex-shrink-0" />}
                           <span className="truncate">{field.name}</span>
                         </button>
-                      ))
-                    )}
-                  </div>
+                      ))}
+                    </div>
+                  )}
                   {multiRecordCorrelator.length > 0 && (
                     <p className="text-xs text-muted-foreground mt-1">
                       Key: {multiRecordCorrelator.join(" + ")}
