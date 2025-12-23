@@ -330,40 +330,29 @@ export default function DatasetDetails() {
                 
                 {fieldAnalysis.length > 0 && (
                   <>
-                    <div className="space-y-1 mb-2 max-h-48 overflow-y-auto">
+                    <div className="grid grid-cols-2 gap-1 mb-2 max-h-32 overflow-y-auto p-1">
                       {fieldAnalysis.map(field => (
                         <button
                           key={field.fieldName}
                           onClick={() => handleToggleDisplayField(field.fieldName)}
-                          className={`w-full text-left border border-border rounded-md px-2 py-1 transition-colors ${
+                          className={`flex items-center gap-1 rounded-full border text-xs px-2 py-1 transition-colors ${
                             displayFieldNames.has(field.fieldName)
-                              ? 'bg-green-500/10 border-green-500/30'
-                              : 'bg-muted/30 hover:bg-muted/50'
+                              ? 'bg-green-500/10 border-green-500/30 text-green-700 dark:text-green-300'
+                              : 'bg-muted/50 border-border text-muted-foreground hover:bg-muted'
                           }`}
+                          title={field.dataType === "numeric" && (field.metadata as any).min != null 
+                            ? `${(field.metadata as any).min.toFixed(1)} — ${(field.metadata as any).max.toFixed(1)}`
+                            : field.dataType === "categorical" && (field.metadata as any).distinctValues?.length > 0
+                            ? (field.metadata as any).distinctValues.slice(0, 5).join(", ")
+                            : field.fieldName
+                          }
                         >
-                          <div className="flex items-center gap-2">
-                            <span className="font-medium text-sm truncate">{field.fieldName}</span>
-                            <span className={`text-[10px] px-1.5 py-0.5 rounded uppercase font-medium ${
-                              field.dataType === "numeric" 
-                                ? "bg-blue-500/20 text-blue-600 dark:text-blue-400" 
-                                : "bg-purple-500/20 text-purple-600 dark:text-purple-400"
-                            }`}>
-                              {field.dataType}
-                            </span>
-                          </div>
-                          <div className="text-xs text-muted-foreground mt-0.5 truncate">
-                            {field.dataType === "numeric" && (field.metadata as any).min != null && (
-                              <span>
-                                {(field.metadata as any).min.toFixed(1)} — {(field.metadata as any).max.toFixed(1)} (avg: {(field.metadata as any).avg.toFixed(1)})
-                              </span>
-                            )}
-                            {field.dataType === "categorical" && (field.metadata as any).distinctValues?.length > 0 && (
-                              <span>
-                                {(field.metadata as any).distinctValues.slice(0, 3).join(", ")}
-                                {(field.metadata as any).distinctValues.length > 3 && ` +${(field.metadata as any).distinctValues.length - 3} more`}
-                              </span>
-                            )}
-                          </div>
+                          <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${
+                            field.dataType === "numeric" 
+                              ? "bg-blue-500" 
+                              : "bg-purple-500"
+                          }`} />
+                          <span className="flex-1 truncate text-center">{field.fieldName}</span>
                         </button>
                       ))}
                     </div>
