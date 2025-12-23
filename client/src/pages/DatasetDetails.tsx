@@ -3,7 +3,7 @@ import { useRoute, Link } from "wouter";
 import { useDataset, useOptimizeDataset } from "@/hooks/use-datasets";
 import { PageHeader } from "@/components/PageHeader";
 import { OptimizationResults } from "@/components/OptimizationResults";
-import { ArrowLeft, Loader2, Sparkles, Plus, Minus, Trash2, Check } from "lucide-react";
+import { ArrowLeft, Loader2, Sparkles, Plus, Minus, Trash2, Check, Settings2, RefreshCw, Eye } from "lucide-react";
 import { OptimizationRequest, OptimizationResult, FieldAnalysisItem } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
 import { motion, AnimatePresence } from "framer-motion";
@@ -76,6 +76,8 @@ export default function DatasetDetails() {
   const [result, setResult] = useState<OptimizationResult | null>(null);
   const [fieldAnalysis, setFieldAnalysis] = useState<FieldAnalysisItem[]>([]);
   const [displayFieldNames, setDisplayFieldNames] = useState<Set<string>>(new Set());
+  const [isExtracting, setIsExtracting] = useState(false);
+  const [showDataSettings, setShowDataSettings] = useState(false);
 
   useEffect(() => {
     if (id && !loadingRecords) {
@@ -147,6 +149,21 @@ export default function DatasetDetails() {
       });
     } catch (err) {
       // Silent fail - display fields are a preference, not critical
+    }
+  };
+
+  // Extract fields manually
+  const extractFields = async () => {
+    setIsExtracting(true);
+    try {
+      const res = await fetch(api.datasets.extractFields.path.replace(":id", String(id)), { method: "POST" });
+      const analysisData = await res.json();
+      setFieldAnalysis(analysisData || []);
+      toast({ title: "Fields extracted", description: `Found ${analysisData.length} fields` });
+    } catch (err) {
+      toast({ title: "Error", description: "Failed to extract fields", variant: "destructive" });
+    } finally {
+      setIsExtracting(false);
     }
   };
 
@@ -491,6 +508,92 @@ export default function DatasetDetails() {
                 )}
               </button>
             </form>
+          </div>
+
+          {/* Data Settings - Collapsible */}
+          <div className="bg-card border border-border rounded-xl shadow-sm overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setShowDataSettings(!showDataSettings)}
+              className="w-full flex items-center justify-between p-4 text-left hover:bg-muted/50 transition-colors"
+              data-testid="button-toggle-data-settings"
+            >
+              <div className="flex items-center gap-2">
+                <Settings2 className="h-4 w-4 text-muted-foreground" />
+                <span className="text-sm font-medium">Data Settings</span>
+              </div>
+              <span className={`text-xs text-muted-foreground transition-transform ${showDataSettings ? 'rotate-180' : ''}`}>
+                {showDataSettings ? '−' : '+'}
+              </span>
+            </button>
+            
+            <AnimatePresence>
+              {showDataSettings && (
+                <motion.div
+                  initial={{ height: 0, opacity: 0 }}
+                  animate={{ height: 'auto', opacity: 1 }}
+                  exit={{ height: 0, opacity: 0 }}
+                  className="border-t border-border"
+                >
+                  <div className="p-4 space-y-4">
+                    {/* Extract Fields */}
+                    <div>
+                      <div className="flex items-center justify-between mb-2">
+                        <div className="flex items-center gap-2">
+                          <RefreshCw className="h-3.5 w-3.5 text-muted-foreground" />
+                          <span className="text-xs font-medium">Field Analysis</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={extractFields}
+                          disabled={isExtracting}
+                          className="flex items-center gap-1 px-2 py-1 text-xs rounded bg-muted hover:bg-muted/80 transition-colors disabled:opacity-50"
+                          data-testid="button-extract-fields"
+                        >
+                          {isExtracting ? (
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                          ) : (
+                            <RefreshCw className="h-3 w-3" />
+                          )}
+                          Re-extract
+                        </button>
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        {fieldAnalysis.length} fields analyzed ({numericFields.length} numeric, {categoricalFields.length} categorical)
+                      </p>
+                    </div>
+
+                    {/* Display Fields Selection */}
+                    <div>
+                      <div className="flex items-center gap-2 mb-2">
+                        <Eye className="h-3.5 w-3.5 text-muted-foreground" />
+                        <span className="text-xs font-medium">Display Fields</span>
+                        <span className="text-xs text-muted-foreground">({displayFieldNames.size} selected)</span>
+                      </div>
+                      <p className="text-xs text-muted-foreground mb-2">Choose which fields appear in results:</p>
+                      <div className="grid grid-cols-2 gap-1 max-h-40 overflow-y-auto">
+                        {fields.map(field => (
+                          <button
+                            key={field.name}
+                            type="button"
+                            onClick={() => handleToggleDisplayField(field.name)}
+                            className={`flex items-center justify-center gap-1 px-2 py-1.5 rounded-md border text-xs transition-colors ${
+                              displayFieldNames.has(field.name)
+                                ? 'bg-primary/10 border-primary/30 text-primary'
+                                : 'bg-muted/50 border-border text-muted-foreground hover:bg-muted'
+                            }`}
+                            data-testid={`chip-display-${field.name}`}
+                          >
+                            {displayFieldNames.has(field.name) && <Check className="h-3 w-3 flex-shrink-0" />}
+                            <span className="truncate">{field.name}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
         </div>
 
