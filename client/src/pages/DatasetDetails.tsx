@@ -342,12 +342,14 @@ export default function DatasetDetails() {
                           }`}
                         >
                           <div className="flex items-center gap-1 w-full">
-                            <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${
-                              field.dataType === "numeric" 
-                                ? "bg-blue-500" 
-                                : "bg-purple-500"
-                            }`} />
                             <span className="flex-1 truncate font-medium text-left">{field.fieldName}</span>
+                            <span className={`text-[9px] px-1 py-0.5 rounded uppercase font-medium flex-shrink-0 ${
+                              field.dataType === "numeric" 
+                                ? "bg-blue-500/20 text-blue-600 dark:text-blue-400" 
+                                : "bg-purple-500/20 text-purple-600 dark:text-purple-400"
+                            }`}>
+                              {field.dataType === "numeric" ? "number" : "category"}
+                            </span>
                           </div>
                           <div className="text-[10px] text-muted-foreground truncate w-full text-left mt-0.5">
                             {field.dataType === "numeric" && (field.metadata as any).min != null && (
