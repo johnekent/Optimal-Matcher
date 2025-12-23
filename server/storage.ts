@@ -176,7 +176,7 @@ export class DatabaseStorage implements IStorage {
     let selectedRecords: RecordItem[] = [];
     let missingConstraints: string[] = [];
     const usedRecordIds = new Set<number>();
-    const usedPlayerNames = new Set<string>(); // Track player names to avoid duplicates
+    const usedPlayerNamesPerCategory = new Map<string, Set<string>>(); // Track player names per constraint category to avoid duplicates
     
     if (request.constraints) {
       const { key, requiredValues } = request.constraints;
@@ -184,13 +184,19 @@ export class DatabaseStorage implements IStorage {
 
       // For each required value (e.g., Position="C"), find the best UNUSED record with max weight
       for (const reqValue of requiredValues) {
+        // Initialize set for this category if not exists
+        if (!usedPlayerNamesPerCategory.has(reqValue)) {
+          usedPlayerNamesPerCategory.set(reqValue, new Set());
+        }
+        const usedNamesInCategory = usedPlayerNamesPerCategory.get(reqValue)!;
+
         const candidates = allRecords.filter(r => {
           const data = r.data as Record<string, any>;
           const playerName = String(data["name"] || "");
-          // Must match the constraint value AND not already be selected AND player name not already used
+          // Must match the constraint value AND not already be selected AND player name not already used in THIS category
           return String(data[key]) === reqValue && 
                  !usedRecordIds.has(r.id) &&
-                 !usedPlayerNames.has(playerName);
+                 !usedNamesInCategory.has(playerName);
         });
 
         if (candidates.length === 0) {
@@ -211,7 +217,7 @@ export class DatabaseStorage implements IStorage {
         const playerName = String((selected.data as Record<string, any>)["name"] || "");
         selectedRecords.push(selected);
         usedRecordIds.add(selected.id);
-        usedPlayerNames.add(playerName);
+        usedNamesInCategory.add(playerName);
       }
     } else {
       // No structural constraints? Just pick top N by weight, ensuring unique player names
