@@ -429,7 +429,7 @@ export default function DatasetDetails() {
         {/* Right Column: Results */}
         <div className="lg:col-span-2">
           {result ? (
-            <OptimizationResults result={result} />
+            <OptimizationResults result={result} constraintField={compositionField} weightField={weightKey} />
           ) : (
             <div className="h-full min-h-[400px] flex flex-col items-center justify-center border-2 border-dashed border-border rounded-2xl bg-muted/10 text-center p-8">
               <div className="w-16 h-16 bg-muted rounded-full flex items-center justify-center mb-4">

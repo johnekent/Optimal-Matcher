@@ -4,13 +4,29 @@ import { motion } from "framer-motion";
 
 interface OptimizationResultsProps {
   result: OptimizationResult;
+  constraintField?: string;
+  weightField?: string;
 }
 
-export function OptimizationResults({ result }: OptimizationResultsProps) {
+export function OptimizationResults({ result, constraintField, weightField }: OptimizationResultsProps) {
   // Get all unique keys from all records to build table headers
-  const allKeys = Array.from(new Set(
+  let allKeys = Array.from(new Set(
     result.selectedRecords.flatMap(r => Object.keys(r.data as object))
-  )).slice(0, 6); // Limit to 6 columns for sanity
+  ));
+  
+  // Prioritize constraint field and weight field in column order
+  const priorityKeys = [];
+  if (constraintField && allKeys.includes(constraintField)) {
+    priorityKeys.push(constraintField);
+    allKeys = allKeys.filter(k => k !== constraintField);
+  }
+  if (weightField && allKeys.includes(weightField)) {
+    priorityKeys.push(weightField);
+    allKeys = allKeys.filter(k => k !== weightField);
+  }
+  
+  // Combine priority keys first, then others, limit to 6 total columns
+  allKeys = [...priorityKeys, ...allKeys].slice(0, 6);
 
   return (
     <div className="space-y-8 animate-in">
