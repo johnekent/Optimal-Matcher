@@ -175,18 +175,22 @@ export class DatabaseStorage implements IStorage {
     // 3. Optimize based on constraints
     let selectedRecords: RecordItem[] = [];
     let missingConstraints: string[] = [];
+    const usedRecordIds = new Set<number>();
+    const usedPlayerNames = new Set<string>(); // Track player names to avoid duplicates
     
     if (request.constraints) {
       const { key, requiredValues } = request.constraints;
       const weightKey = request.weightKey;
-      const usedRecordIds = new Set<number>();
 
       // For each required value (e.g., Position="C"), find the best UNUSED record with max weight
       for (const reqValue of requiredValues) {
         const candidates = allRecords.filter(r => {
           const data = r.data as Record<string, any>;
-          // Must match the constraint value AND not already be selected
-          return String(data[key]) === reqValue && !usedRecordIds.has(r.id);
+          const playerName = String(data["name"] || "");
+          // Must match the constraint value AND not already be selected AND player name not already used
+          return String(data[key]) === reqValue && 
+                 !usedRecordIds.has(r.id) &&
+                 !usedPlayerNames.has(playerName);
         });
 
         if (candidates.length === 0) {
@@ -204,19 +208,30 @@ export class DatabaseStorage implements IStorage {
 
         // Pick the best one and mark it as used
         const selected = candidates[0];
+        const playerName = String((selected.data as Record<string, any>)["name"] || "");
         selectedRecords.push(selected);
         usedRecordIds.add(selected.id);
+        usedPlayerNames.add(playerName);
       }
     } else {
-      // No structural constraints? Just pick top N?
-      // For now, if no constraints, just return top 10 by weight
+      // No structural constraints? Just pick top N by weight, ensuring unique player names
       const weightKey = request.weightKey;
       allRecords.sort((a, b) => {
           const weightA = Number((a.data as Record<string, any>)[weightKey]) || 0;
           const weightB = Number((b.data as Record<string, any>)[weightKey]) || 0;
           return weightB - weightA;
       });
-      selectedRecords = allRecords.slice(0, request.limit || 10);
+      
+      const limit = request.limit || 10;
+      for (const record of allRecords) {
+        if (selectedRecords.length >= limit) break;
+        
+        const playerName = String((record.data as Record<string, any>)["name"] || "");
+        if (!usedPlayerNames.has(playerName)) {
+          selectedRecords.push(record);
+          usedPlayerNames.add(playerName);
+        }
+      }
     }
 
     // 4. Calculate total
